@@ -14,7 +14,7 @@
 **Tune your monitor with a camera you already own, your smartphone or a USB webcam, and make its white match another
 screen's.** Soft Color Calibrator (SoftCal) is a free Windows app. It measures your monitor, then **changes the
 monitor's own settings** (brightness, contrast, red, green and blue) directly over DDC/CI. The correction is stored in
-the monitor itself: nothing has to run when the PC starts, it is written in the monitor's settings directly, so it stays  
+the monitor itself: nothing has to run when the PC starts, it is written in the monitor's settings directly, so it stays
 even if you connect the monitor to another computer etc.
 
 **[Download for Windows](https://github.com/alexandrewillame/soft-color-calibrator/releases/latest)** ·
@@ -56,8 +56,8 @@ same way, and builds every measurement out of comparisons between two things the
 About 2 to 3 minutes, in four steps:
 
 1. **Your monitor:** choose the monitor, and optionally the reference screen whose white it should match.
-2. **Camera:** rest the camera on the screen inside a short black paper tube. A live view shows when it is on the
-   measuring area and straight.
+2. **Camera:** rest the camera against the screen, in a short black paper tube or with the room light off. A live
+   view shows when it is on the measuring area and straight.
 3. **Measure:** SoftCal goes through the settings one at a time, measuring after each change:
    - **Picture-dependent brightness:** checks that the monitor keeps a steady light whatever is on screen (dynamic
      contrast and ECO modes would skew every reading) and asks you to turn it off if not.
@@ -85,6 +85,7 @@ control channel in your display cable, as the monitor's buttons would. There is 
 curve to keep loaded. Each value is measured again after it is set, and everything SoftCal changes is recorded and put
 back if a run stops, even after a crash.
 
+To check that it works on your monitor, click **Test** in step 1: the brightness changes for 2 seconds, then goes back.
 On a monitor without DDC/CI, or with **Let SoftCal change the monitor's settings** turned off, SoftCal tells you each
 value to set in the monitor's menu and measures again after you do. Some monitors only accept red, green and blue in
 their **User** color mode; SoftCal notices when a change has no effect and asks you to switch.
@@ -123,20 +124,21 @@ Under **Advanced** in the app's menu:
 screens are drawn from SoftCal Camera's layout.</sub>
 </details>
 
-## What SoftCal does not do
+## SoftCal vs a colorimeter
 
-SoftCal is a comparison tool, not a measuring instrument. Compared with a colorimeter:
+SoftCal is a comparison tool, not a measuring instrument. What a colorimeter (a Calibrite Display, a Datacolor Spyder)
+does, most important first:
 
 | | Colorimeter | SoftCal |
 |---|---|---|
-| White point | Set to a standard (D65 / 6500 K) | Matched to your reference screen; as correct as that screen is |
-| Gamma and tone curve | Measured | Measured, against the monitor's own white |
-| Brightness in cd/m² | Measured and set to a target (e.g. 120 cd/m²) | Not measured |
-| Color accuracy of red, green, blue and mixed colors (ΔE) | Measured and reported | Not measured |
-| Color gamut (sRGB, DCI-P3 coverage) | Measured | Not measured; the optional profile uses the primaries the manufacturer stored in the monitor |
-| Black level and contrast ratio | Measured | Only a lower bound ("at least N:1"): the camera cannot see very dark blacks |
-| Uniformity across the screen | Often available | Not measured: only the center is read |
-| HDR | Supported by recent models | SDR only |
+| **White point** | ✅ Set to a standard (D65 / 6500 K) | 🟡 Copied from your reference screen: as accurate as that screen |
+| **Gamma and tone curve** | ✅ Measured | ✅ Measured on the monitor alone, no reference screen needed |
+| **Brightness in cd/m²** | ✅ Measured and set to a target (e.g. 120 cd/m²) | ❌ Not measured |
+| **Color accuracy (ΔE)** | ✅ Measured on many colors | ❌ Not measured |
+| **Color gamut** (sRGB, DCI-P3 coverage) | ✅ Measured | ❌ Not measured; the optional profile uses the primaries stored in the monitor |
+| **Black level and contrast ratio** | ✅ Measured | 🟡 A lower bound only ("at least N:1"): the camera cannot see very dark blacks |
+| **Uniformity across the screen** | ✅ With most software | ❌ Not measured: only the center is read |
+| **HDR** | ✅ Recent models | ❌ SDR only |
 
 What SoftCal does measure, it measures repeatably: on the development monitors, repeated runs found the same tone
 curve to within a tenth of a step (of 255) and the same gamma to within 0.02.
@@ -147,7 +149,7 @@ its own: a known white point and brightness, verified color accuracy, a print or
 monitor.
 
 When measuring, keep the room light as it is for the whole run, and on TN panels (which change with the viewing angle)
-rest the tube flat on the screen; SoftCal checks that the camera is straight.
+keep the camera flat against the screen; SoftCal checks that it is straight.
 
 ## What you need
 
@@ -155,9 +157,12 @@ rest the tube flat on the screen; SoftCal checks that the camera is straight.
 - **A camera:** a USB webcam that lets apps set its exposure (a Logitech C920e works well), or an Android phone or
   tablet (Android 9 or later) with **SoftCal Camera**, on the same Wi-Fi as the PC. The phone measures from the
   sensor's raw data when it offers it. iPhone and iPad: coming soon.
-- A short tube of black paper around the camera, and something to hold it against the screen, like a stack of books.
+- Something to hold the camera still against the screen, like a stack of books.
 - **DDC/CI** on the monitor, so SoftCal can set its values itself: most external monitors have it, some need it turned
-  on in their menu. Without it, SoftCal gives each value for the monitor's menu.
+  on in their menu. **Test** in step 1 shows whether it works: the monitor's brightness changes for 2 seconds, then goes
+  back. Without it, SoftCal still works and gives each value to set in the monitor's menu.
+- *Optional:* a short tube of black paper around the camera, to keep the room's light off the measured spot. Measuring
+  with the room light off works as well.
 
 ## Install
 
