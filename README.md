@@ -13,9 +13,8 @@
 
 **Tune your monitor with a camera you already own, your smartphone or a USB webcam, and make its white match another
 screen's.** Soft Color Calibrator (SoftCal) is a free Windows app. It measures your monitor, then **changes the
-monitor's own settings** (brightness, contrast, red, green and blue) directly over DDC/CI. The correction is stored in
-the monitor itself: nothing has to run when the PC starts, it is written in the monitor's settings directly, so it stays
-even if you connect the monitor to another computer etc.
+monitor's own settings** (brightness, contrast, red, green and blue) over DDC/CI. The correction is saved in the 
+monitor settings directly: nothing runs at startup, and it stays when you plug the monitor into another computer.
 
 **[Download for Windows](https://github.com/alexandrewillame/soft-color-calibrator/releases/latest)** ·
 [Report a problem](https://github.com/alexandrewillame/soft-color-calibrator/issues)
@@ -27,37 +26,75 @@ even if you connect the monitor to another computer etc.
   </tr>
 </table>
 
+## It sets your monitor directly
+
+<p align="center"><img src="docs/assets/screens/sets-the-monitor.png" alt="SoftCal, on the PC, writes over DDC/CI through the display cable to the monitor's own settings: Contrast 70 to 50, Red, Green and Blue 100 to 96, 90 and 99. No color profile to install, every app and game sees it, put back if a run stops" width="100%"></p>
+
+SoftCal changes the monitor's **Brightness**, **Contrast** and **Red, Green, Blue** over DDC/CI, the control channel in
+your display cable, as the monitor's buttons would. Each value is measured again after it is set, and everything
+SoftCal changes is put back if a run stops, even after a crash.
+
+## What it's for
+
+- **Two monitors that don't match.** Different models, or the same model from another batch: one looks bluer or
+  yellower than the other. SoftCal sets the second monitor's red, green and blue until its white matches the first
+  (or your laptop's screen, or any screen you trust).
+- **A monitor that lost its settings.** A firmware update, a factory reset or someone playing with the menu wiped the
+  values you had. SoftCal brings its white back in line with your other screen, and its contrast and brightness back
+  to sound values. Save a **profile** once it is right, and next time it is one click.
+- **A monitor whose colors drifted with age.** Backlights yellow and dim over the years; SoftCal matches it to a screen
+  you trust again.
+- **A new or second-hand monitor with odd defaults.** Contrast so high that whites clip, shadows crushed to black, a
+  gamma preset far from 2.2, a dynamic contrast mode left on: SoftCal finds each and fixes what the monitor's settings
+  can.
+- **Dark scenes you can't see into** in games or films: SoftCal sets brightness so the darkest grays stay apart from
+  black.
+
+Matching the white needs a reference screen on the same PC. The brightness, contrast and gamma checks need only the
+monitor itself.
+
+## SoftCal vs a colorimeter
+
+SoftCal compares; it does not measure absolute values, because a camera cannot tell absolute color or brightness, as opposed 
+to a colorimeter (Calibrite Display, Datacolor Spyder and the likes).
+
+| | Colorimeter | SoftCal |
+|---|---|---|
+| **White point** | ✅ Set to a standard (D65 / 6500 K) | 🟡 Copied from your reference screen: as accurate as that screen |
+| **Gamma and tone curve** | ✅ Measured | ✅ Measured on the monitor alone, no reference screen needed |
+| **Brightness in cd/m²** | ✅ Measured and set to a target (e.g. 120 cd/m²) | ❌ Not measured |
+| **Color accuracy (ΔE)** | ✅ Measured on many colors | ❌ Not measured |
+| **Color gamut** (sRGB, DCI-P3 coverage) | ✅ Measured | ❌ Not measured; the optional profile uses the primaries stored in the monitor |
+| **Black level and contrast ratio** | ✅ Measured | 🟡 A lower bound only ("at least N:1"): the camera cannot see very dark blacks |
+| **Uniformity across the screen** | ✅ With most software | ❌ Not measured: only the center is read |
+| **HDR** | ✅ Recent models | ❌ SDR only |
+
+What SoftCal does measure, it measures repeatably: on the development monitors, repeated runs found the same tone
+curve to within a tenth of a step (of 255) and the same gamma to within 0.02.
+
+**Use a colorimeter** when the color has to meet a standard on its own: a known white point and brightness, verified
+color accuracy, a print or video workflow, a wide-gamut or HDR monitor.
+
 ## How it works
 
-SoftCal does not calibrate your monitor to a standard the way a colorimeter does (a Datacolor Spyder, a Calibrite
-Display): a camera cannot measure absolute color or brightness. It does two things a camera can do reliably:
-it **measures the monitor's tone against the monitor itself** (how light each gray is compared with its own white)
-and adjusts brightness and contrast from that; and it **copies the white of a screen you trust** onto the monitor, so
-the two look the same color-wise. The first works with a single monitor; the second needs a reference screen on the same PC 
-(e.g. it needs a dual-monitor setup with one monitor whose colors you trust).
-
-### The camera as a comparator
-
-A camera's colors and its response to light vary from model to model and are not published, so its readings are not
-absolute numbers. SoftCal locks the camera (exposure, white balance, focus, gain) so that every reading is taken the
-same way, and builds every measurement out of comparisons between two things the camera sees:
+SoftCal locks the camera (exposure, white balance, focus, gain) so every reading is taken the same way, and builds every
+measurement out of comparisons, so the camera's own colors and response never enter the result:
 
 - **Tone curve.** A pattern of thin black and white lines gives exactly half the light of full white. The camera rests
   close to the screen and out of focus, so it sees the lines as an even patch. SoftCal alternates the lines with a
   plain gray and changes the gray until the camera sees no difference: that gray is the monitor's "half of white".
   Darker patterns give a quarter, an eighth, and so on, down into the shadows. The result is the monitor's real tone
-  curve (its gamma, how far the shadows stay apart from black), measured without trusting the camera's own curve.
-- **White.** The camera reads the reference screen's white, then the monitor's. Read by the same locked camera, the
-  difference (how much more or less red and blue each has compared with green) belongs to the screens, not to the
-  camera.
+  curve: its gamma, and how far the shadows stay apart from black.
+- **White.** The same locked camera reads the reference screen's white, then the monitor's. The difference between
+  them belongs to the screens, not to the camera.
 
 ### A run
 
 About 2 to 3 minutes, in four steps:
 
-1. **Your monitor:** choose the monitor, and optionally the reference screen whose white it should match.
-2. **Camera:** rest the camera against the screen, in a short black paper tube or with the room light off. A live
-   view shows when it is on the measuring area and straight.
+1. **Your monitor:** choose the monitor and, in **Match its white to**, optionally the reference screen.
+2. **Camera:** rest the camera, in its paper tube, flat against the screen. A live view shows when it is on the
+   measuring area and straight. Keep the room light as it is until the end.
 3. **Measure:** SoftCal goes through the settings one at a time, measuring after each change:
    - **Picture-dependent brightness:** checks that the monitor keeps a steady light whatever is on screen (dynamic
      contrast and ECO modes would skew every reading) and asks you to turn it off if not.
@@ -72,23 +109,8 @@ About 2 to 3 minutes, in four steps:
 4. **Result:** every setting before and after, with the reason, and what the settings could not fix (for example
    shadows that no setting lifts). The new values are already on the monitor.
 
-Without a reference screen, steps 1 to 3 still run: you get the brightness, contrast and shadow checks, and the color
-row of the result says "Not measured". The match makes the monitor's white equal to the reference's, so it is as
-correct as the reference: a laptop or a monitor in its sRGB or 6500 K mode makes a good one.
-
-## It sets your monitor directly
-
-<p align="center"><img src="docs/assets/screens/sets-the-monitor.png" alt="SoftCal, on the PC, writes over DDC/CI through the display cable to the monitor's own settings: Contrast 70 to 50, Red, Green and Blue 100 to 96, 90 and 99. No color profile to install, every app and game sees it, put back if a run stops" width="100%"></p>
-
-SoftCal changes the monitor's own **Brightness**, **Contrast** and **Red, Green, Blue** directly over DDC/CI, the
-control channel in your display cable, as the monitor's buttons would. There is no color profile or graphics-card
-curve to keep loaded. Each value is measured again after it is set, and everything SoftCal changes is recorded and put
-back if a run stops, even after a crash.
-
-To check that it works on your monitor, click **Test** in step 1: the brightness changes for 2 seconds, then goes back.
-On a monitor without DDC/CI, or with **Let SoftCal change the monitor's settings** turned off, SoftCal tells you each
-value to set in the monitor's menu and measures again after you do. Some monitors only accept red, green and blue in
-their **User** color mode; SoftCal notices when a change has no effect and asks you to switch.
+The white ends up as correct as the reference: a laptop, or a monitor in its sRGB or 6500 K mode, makes a good one.
+Without a reference, the result's color row says "Not measured".
 
 ## More tools
 
@@ -96,14 +118,14 @@ Under **Advanced** in the app's menu:
 
 - **Full display report** (about 3 minutes): the tone curve against gamma 2.2, the effective gamma, gray balance
   (darker or lighter grays tinted), crushed blacks, clipped whites, Full or Limited RGB range, a lower bound on the
-  contrast ratio, and a comparison with an earlier report. Shown in the screenshot above.
-- **Windows calibration file** (optional): for what the monitor's settings cannot fix, such as a gamma of 2.4 or
-  yellowish dark grays, SoftCal creates an ICC profile with graphics-card curves to gamma 2.2 (or sRGB) with neutral
-  grays, lets you try it before installing, and checks it by measuring again. Unlike the monitor settings, this lives on
-  the PC: SoftCal adds a small loader to your startup apps that keeps the curves in the graphics card (Windows resets
-  them after sign-in, sleep and display changes). **Remove** takes it all out again.
-- **Profiles:** save the monitor's settings for day, night or games and load them back onto the monitor over DDC/CI
-  with one button.
+  contrast ratio, and a comparison with an earlier report.
+- **Windows calibration file:** for what the monitor's settings cannot fix, such as a gamma of 2.4 or yellowish dark
+  grays. SoftCal creates an ICC profile with graphics-card curves to gamma 2.2 (or sRGB) and neutral grays, lets you
+  try it before installing, and checks it by measuring again. Unlike the monitor settings, this lives on the PC: a small
+  startup loader keeps the curves in the graphics card (Windows resets them after sign-in, sleep and display changes).
+  **Remove** takes it all out again.
+- **Profiles:** save the monitor's settings for day, night or games and load them back onto the monitor with one
+  button.
 - **Simulator:** try the whole app without a camera, on a simulated monitor.
 
 <details>
@@ -124,45 +146,18 @@ Under **Advanced** in the app's menu:
 screens are drawn from SoftCal Camera's layout.</sub>
 </details>
 
-## SoftCal vs a colorimeter
+## Requirements
 
-SoftCal is a comparison tool, not a measuring instrument. What a colorimeter (a Calibrite Display, a Datacolor Spyder)
-does, most important first:
-
-| | Colorimeter | SoftCal |
-|---|---|---|
-| **White point** | ✅ Set to a standard (D65 / 6500 K) | 🟡 Copied from your reference screen: as accurate as that screen |
-| **Gamma and tone curve** | ✅ Measured | ✅ Measured on the monitor alone, no reference screen needed |
-| **Brightness in cd/m²** | ✅ Measured and set to a target (e.g. 120 cd/m²) | ❌ Not measured |
-| **Color accuracy (ΔE)** | ✅ Measured on many colors | ❌ Not measured |
-| **Color gamut** (sRGB, DCI-P3 coverage) | ✅ Measured | ❌ Not measured; the optional profile uses the primaries stored in the monitor |
-| **Black level and contrast ratio** | ✅ Measured | 🟡 A lower bound only ("at least N:1"): the camera cannot see very dark blacks |
-| **Uniformity across the screen** | ✅ With most software | ❌ Not measured: only the center is read |
-| **HDR** | ✅ Recent models | ❌ SDR only |
-
-What SoftCal does measure, it measures repeatably: on the development monitors, repeated runs found the same tone
-curve to within a tenth of a step (of 255) and the same gamma to within 0.02.
-
-**Use SoftCal** to make two screens look the same, to get sensible brightness and contrast settings, or to fix a
-monitor whose colors drifted, without buying anything. **Use a colorimeter** when the color has to meet a standard on
-its own: a known white point and brightness, verified color accuracy, a print or video workflow, a wide-gamut or HDR
-monitor.
-
-When measuring, keep the room light as it is for the whole run, and on TN panels (which change with the viewing angle)
-keep the camera flat against the screen; SoftCal checks that it is straight.
-
-## What you need
-
-- **Windows 11** (22H2 or later), and a second screen while measuring: SoftCal's window moves off the measured one.
-- **A camera:** a USB webcam that lets apps set its exposure (a Logitech C920e works well), or an Android phone or
-  tablet (Android 9 or later) with **SoftCal Camera**, on the same Wi-Fi as the PC. The phone measures from the
-  sensor's raw data when it offers it. iPhone and iPad: coming soon.
-- Something to hold the camera still against the screen, like a stack of books.
+- **Windows 11** (22H2 or later), and a second screen while measuring (a laptop's own screen counts): SoftCal's window
+  moves there while the camera covers the measured one. If you trust its colors, it can also be the reference.
+- **A camera:**
+  - a USB webcam that lets apps set its exposure (a Logitech C920e works well), or
+  - an Android phone or tablet (Android 9 or later) running **SoftCal Camera**, on the same Wi-Fi as the PC. iPhone
+    and iPad: coming soon.
+- **A black paper tube** around the camera (step 2 gives the length) to keep the room's light off the measured spot,
+  and something to hold the camera still against the screen, like a stack of books.
 - **DDC/CI** on the monitor, so SoftCal can set its values itself: most external monitors have it, some need it turned
-  on in their menu. **Test** in step 1 shows whether it works: the monitor's brightness changes for 2 seconds, then goes
-  back. Without it, SoftCal still works and gives each value to set in the monitor's menu.
-- *Optional:* a short tube of black paper around the camera, to keep the room's light off the measured spot. Measuring
-  with the room light off works as well.
+  on in their menu. Without it, SoftCal gives each value to set by hand.
 
 ## Install
 
@@ -171,9 +166,9 @@ keep the camera flat against the screen; SoftCal checks that it is straight.
    folder where it will stay (an installed calibration file starts SoftCal's loader from there).
 2. Run `SoftColorCalibrator.exe`. If Windows says it protected your PC: **More info**, then **Run anyway** (the app
    is not signed with a paid certificate; its source is all here). Nothing else to install.
-3. **To measure with a phone:** install `SoftCalCamera-<version>.apk` from the same release (Google Play and the App
-   Store are coming soon), open it, and in SoftCal choose **Phone** in the Camera step and type the code it shows.
-   [More about the phone link](docs/phone-link.md).
+3. **To measure with a phone:** install `SoftCalCamera-<version>.apk` from the same release on the phone (Google Play
+   and the App Store are coming soon), open it, and in SoftCal choose **Phone** in the Camera step and type the code it
+   shows. [More about the phone app](docs/phone-link.md).
 
 ## Privacy
 
@@ -192,8 +187,7 @@ dotnet build SoftColorCalibrator.slnx
 dotnet test
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the hardware tests, the phone apps and how the code is written; the
-[development log](docs/development-log.md) how it was designed and verified.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the hardware tests, the phone apps and how the code is written.
 
 ## License
 
