@@ -100,6 +100,7 @@ public partial class MainWindow
         // A reading still on its way belongs to the form being replaced: it is dropped when it comes back.
         _ddcReadVersion++;
         ReadDdcButton.IsEnabled = !Simulated;
+        TestDdcButton.IsEnabled = !Simulated;
         var key = SettingsKey;
         _formKey = key;
         (_profileNote, _undoSave) = (null, null);

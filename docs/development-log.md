@@ -509,6 +509,15 @@ type the code the phone shows, Connect). Setup, the protocol and the build are i
 
   A full measurement with a phone is still to be done.
 
+**DDC/CI test** (`DdcTest`, `SoftCal.App/Services/DdcTest.cs`; step 1's **Test** button, 2026-12-01). Reading the
+monitor's values does not show that SoftCal can change them, nor that a change reaches the picture (the white match
+met a preset that takes new gains and keeps its own). Test moves Brightness (VCP 0x10) by at
+least 40 % of its range (to about a fifth of it from the upper half, to about nine tenths from the lower half), holds
+it 2 seconds, puts it back through `DdcValueGuard` (journaled, so a crash restores it too), then asks the user whether
+the screen changed. The answer separates no answer, no Brightness code, a refused or non-reading-back write, a write
+the screen ignored, and success, each with what to do. Unit-tested with a fake channel; not yet clicked on a real
+monitor.
+
 **Pending:** the hardware write checks on real displays. These are the `SOFTCAL_HARDWARE_WRITE` tests and the
 harness's `safety … --crash` check. They briefly flip ACM, nudge DDC/CI brightness and darken the gamma ramp, then
 restore them.

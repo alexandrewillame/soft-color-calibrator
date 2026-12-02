@@ -652,6 +652,8 @@ public partial class MainWindow : Window
         MonitorList.IsEnabled = !Simulated;
         ReadDdcButton.IsEnabled = !Simulated;
         ReadDdcButton.Visibility = Simulated ? Visibility.Collapsed : Visibility.Visible;
+        TestDdcButton.IsEnabled = !Simulated;
+        TestDdcButton.Visibility = ReadDdcButton.Visibility;
         if (Simulated)
         {
             DdcStatus.Text = "Simulator: type any values.";

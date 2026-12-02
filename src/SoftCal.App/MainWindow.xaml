@@ -176,6 +176,13 @@
                           <TextBlock Text="Read" VerticalAlignment="Center" />
                         </StackPanel>
                       </Button>
+                      <Button x:Name="TestDdcButton" Margin="0,0,8,0" Click="TestDdc_Click" AutomationProperties.Name="Test DDC/CI"
+                              ToolTip="Checks that SoftCal can change this monitor's settings: its brightness changes for 2 seconds, then goes back. Watch the screen.">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="&#xE9D9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                          <TextBlock Text="Test" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
                       <Button x:Name="SaveProfileButton" Click="SaveProfile_Click" AutomationProperties.Name="Save to profile"
                               ToolTip="Stores the monitor's settings (this side) in the profile on the left. Asks first.">
                         <StackPanel Orientation="Horizontal">
