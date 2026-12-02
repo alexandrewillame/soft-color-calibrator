@@ -29,7 +29,7 @@ matches your monitor's white to another screen. Your phone measures with **SoftC
 
 <p align="center"><img src="docs/assets/screens/sets-the-monitor.png" alt="SoftCal, on the PC, writes over DDC/CI through the display cable to the monitor's own settings: Contrast 70 to 50, Red, Green and Blue 100 to 96, 90 and 99. No color profile to install, every app and game sees it, put back if a run stops" width="100%"></p>
 
-SoftCal changes the monitor's own **Brightness**, **Contrast** and **Red, Green, Blue** over DDC/CI, the control
+SoftCal changes the monitor's own **Brightness**, **Contrast** and **Red, Green, Blue** directly over DDC/CI, the control
 channel in your display cable, as the monitor's buttons would. The correction lives in the monitor: no color profile or
 graphics-card curves to keep loaded, so every app and game sees it. Each value is measured again after it is set,
 and everything SoftCal sets is put back if a run stops. On a monitor without DDC/CI, or with **Let SoftCal change the
