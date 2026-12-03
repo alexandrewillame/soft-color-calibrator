@@ -3,12 +3,19 @@
 What changes in each version of Soft Color Calibrator (Windows) and SoftCal Camera (Android, iPhone and iPad). All the
 apps share one version number. The newest version comes first.
 
-## Unreleased
+## 0.1.1
 
 ### Soft Color Calibrator (Windows 11)
 
+- **Test** in step 1 checks that SoftCal can change the monitor's settings over DDC/CI: the brightness changes for
+  2 seconds and goes back, then SoftCal asks whether you saw it, and says what to do if not.
 - Simulator: its demo monitor answers over DDC/CI like a real one, so **Let SoftCal change the monitor's settings**
   can be tried without hardware: SoftCal sets the demo monitor's Brightness, Contrast and Red, Green, Blue itself.
+
+### SoftCal Camera (Android)
+
+- New app ID, `com.softcal.app`, the one it has on Google Play. Android sees it as a different app from 0.1.0:
+  uninstall SoftCal Camera 0.1.0 first.
 
 ## 0.1.0: first public preview
 
