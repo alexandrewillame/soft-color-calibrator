@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Alexandre Willame. Licensed under the GNU GPL v3.</Copyright>
     <!-- The version of every app, PC, Android and iOS: three numbers (Google Play's version code and the App Store's
          build number are made from them). Raise it before each release. -->
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
