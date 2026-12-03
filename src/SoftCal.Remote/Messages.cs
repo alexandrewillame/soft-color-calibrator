@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace SoftCal.Remote;
 
-/// <summary>The phone link's constants (docs/phone-link.md).</summary>
+/// <summary>The phone link's constants.</summary>
 public static class PhoneLink
 {
     /// <summary>Version of the protocol; a side that speaks another refuses the connection. 2 added the focus

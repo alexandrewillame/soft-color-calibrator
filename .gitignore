@@ -5,6 +5,8 @@ artifacts/
 TestResults/
 out/
 *.binlog
+Backup/
+Screenshots/
 
 # App packages, as build-phone.bat and build-ios.sh leave them (releases are made in artifacts\release)
 *.apk

@@ -8,7 +8,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>SoftCal.Phone</RootNamespace>
     <AssemblyName>SoftCalCamera</AssemblyName>
-    <ApplicationId>com.softcolorcalibrator.camera</ApplicationId>
+    <ApplicationId>com.softcal.app</ApplicationId>
     <ApplicationTitle>SoftCal Camera</ApplicationTitle>
     <!-- Android's own analyzers and SDK notices are not this repository's warnings. -->
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>

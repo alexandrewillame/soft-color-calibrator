@@ -16,7 +16,7 @@ internal static class ReportCommand
     {
         var root = args.Get("sessions") ?? HarnessSession.DefaultRoot;
         var results = Load(root);
-        // Defaults next to the sessions: docs/m1-feasibility-report.md is the curated report and is not overwritten.
+        // Written next to the sessions by default.
         var output = args.Get("out") ?? Path.Combine(root, "gate-report.md");
         var markdown = ReportBuilder.Build(results, DateTimeOffset.Now);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);

@@ -9,8 +9,8 @@ set "KEYSTORE=%TOOLS%\softcal-camera.keystore"
 set "PASSWORD=%TOOLS%\softcal-camera.password"
 set "KEYTOOL=%TOOLS%\openjdk\bin\keytool.exe"
 set "OUT=%TOOLS%\build\SoftCal.Phone\bin\Release\net10.0-android"
-set "APK=com.softcolorcalibrator.camera-Signed.apk"
-set "AAB=com.softcolorcalibrator.camera-Signed.aab"
+set "APK=com.softcal.app-Signed.apk"
+set "AAB=com.softcal.app-Signed.aab"
 
 rem The app is signed with its own key, made once and kept with the Android tools (never in this folder), so a new
 rem build installs over the old one on the phone. On Google Play it is the upload key: back it up with its password.

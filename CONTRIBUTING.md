@@ -33,6 +33,9 @@ Only those: `dotnet test -- --filter-trait "Category=Hardware"`.
 The phone apps are built apart: `build-phone.bat` for Android, `build-ios.sh` (on a Mac, or GitHub's Macs through
 `.github/workflows/ios.yml`) for iPhone and iPad. [docs/phone-link.md](docs/phone-link.md) explains both.
 
+`tools/SoftCal.FeasibilityHarness` is a command-line tool for testing the camera, displays and safety journal by hand:
+`dotnet run --project tools/SoftCal.FeasibilityHarness` lists its commands.
+
 ## How the code is written
 
 - **Warnings are errors**, with .NET's analyzers on (`Directory.Build.props`, `.editorconfig`). Measurement data never
