@@ -191,7 +191,7 @@ public partial class MainWindow
         {
             var log = AppPaths.WriteErrorLog(ex);
             Log($"Details: {log}");
-            EndProgress($"Stopped by an unexpected error: {ex.GetType().Name}: {ex.Message}. Everything that was changed is put back.", complete: false);
+            EndProgress($"Stopped by an unexpected error: {ex.GetType().Name}: {ex.Message.TrimEnd('.')}. Everything that was changed is put back.", complete: false);
         }
         finally
         {

@@ -94,6 +94,36 @@ public sealed class GammaSafetyTests : IDisposable
         journal.Pending().Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task A_ramp_that_cannot_be_read_yet_is_read_once_the_display_is_back()
+    {
+        // Issue 3: the ramp of a TV just switched out of HDR.
+        var ramp = GammaRamp.FromFunction(i => Math.Pow(i / 255.0, 1.1));
+        var device = new FakeRampDevice(ramp) { FailedReads = 3 };
+
+        var read = await device.ReadWhenReadyAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        read!.SameAs(ramp).Should().BeTrue();
+        device.FailedReads.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_ramp_that_never_reads_is_null_not_an_error()
+    {
+        var device = new FakeRampDevice(GammaRamp.Identity()) { FailedReads = int.MaxValue };
+
+        (await device.ReadWhenReadyAsync(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Waiting_for_a_ramp_can_be_cancelled()
+    {
+        var device = new FakeRampDevice(GammaRamp.Identity()) { FailedReads = int.MaxValue };
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+        await FluentActions.Awaiting(() => device.ReadWhenReadyAsync(TimeSpan.FromMinutes(1), cancel.Token)).Should().ThrowAsync<OperationCanceledException>();
+    }
+
     private sealed class FakeRampDevice(GammaRamp initial) : IGammaRampDevice
     {
         public GammaRamp Current { get; private set; } = initial;
@@ -102,7 +132,19 @@ public sealed class GammaSafetyTests : IDisposable
 
         public string DeviceName => @"\\.\DISPLAY9";
 
-        public GammaRamp Read() => Current;
+        /// <summary>How many more reads fail, as the driver does while the display is set up again.</summary>
+        public int FailedReads { get; set; }
+
+        public GammaRamp Read()
+        {
+            if (FailedReads > 0)
+            {
+                FailedReads--;
+                throw new InvalidOperationException("GetDeviceGammaRamp failed for " + DeviceName + ".");
+            }
+
+            return Current;
+        }
 
         public bool Write(GammaRamp ramp)
         {

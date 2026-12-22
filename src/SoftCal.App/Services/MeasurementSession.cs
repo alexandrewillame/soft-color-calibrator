@@ -593,14 +593,25 @@ internal static class MeasurementSession
                 advancedColor.MakeSdr();
             }
 
+            // The switch above sets the display up again: its curves may not be readable until it is back.
             var rampDevice = new GdiGammaRampDevice(monitor.DeviceName);
-            if (request.KeepCurves)
+            var ramp = await rampDevice.ReadWhenReadyAsync(advancedColor is null ? GammaRampReading.Otherwise : GammaRampReading.AfterSwitch, stop.Token).ConfigureAwait(false);
+            if (ramp is null)
             {
-                progress.Report(rampDevice.Read().IsIdentity
+                if (!DisplayEnumerator.List().Any(m => string.Equals(m.DeviceName, monitor.DeviceName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new MeasurementStoppedException($"{monitor.FriendlyName ?? monitor.DeviceName} is no longer connected to Windows{(advancedColor is null ? string.Empty : " since HDR / Auto Color Management was switched off")}. Check that it is on and shows the desktop, then start again.");
+                }
+
+                progress.Report("The graphics driver does not let SoftCal read this display's calibration curves: the measurement goes on with whatever is loaded. If a calibration profile or a tool such as f.lux is active, turn it off first.");
+            }
+            else if (request.KeepCurves)
+            {
+                progress.Report(ramp.IsIdentity
                     ? "The graphics card holds no calibration curves for this display: this measures it uncalibrated."
                     : "The graphics card's calibration curves stay as they are for this measurement.");
             }
-            else if (!rampDevice.Read().IsIdentity)
+            else if (!ramp.IsIdentity)
             {
                 progress.Report("Setting the loaded calibration curve to linear for the measurement (restored afterwards)…");
                 gamma = GammaRampGuard.Begin(rampDevice, journal);
@@ -608,9 +619,15 @@ internal static class MeasurementSession
             }
 
             // Calibration curves for a trial go through the same journaled guard: the original ramp comes back when the
-            // session ends, or from the guardian after a crash.
+            // session ends, or from the guardian after a crash. Curves that cannot be read could not be put back, so they
+            // are never replaced.
             bool LoadCurves(CalibrationCurves curves)
             {
+                if (ramp is null)
+                {
+                    return false;
+                }
+
                 gamma ??= GammaRampGuard.Begin(rampDevice, journal);
                 return gamma.Apply(new GammaRamp(curves.Ramp(0), curves.Ramp(1), curves.Ramp(2)));
             }

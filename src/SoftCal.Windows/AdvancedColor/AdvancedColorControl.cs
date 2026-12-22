@@ -135,8 +135,8 @@ public sealed class AdvancedColorGuard : IDisposable
 
     public AdvancedColorSwitches Original { get; }
 
-    /// <summary>Settle time Windows needs after a switch before the new state reads back.</summary>
-    public static TimeSpan SwitchTimeout { get; set; } = TimeSpan.FromSeconds(3);
+    /// <summary>The longest wait for a switch to read back (a TV can take several seconds to come back from HDR).</summary>
+    public static TimeSpan SwitchTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
     public static AdvancedColorGuard Begin(IAdvancedColorDevice device, StateJournal journal)
     {
