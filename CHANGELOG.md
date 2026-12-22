@@ -3,6 +3,24 @@
 What changes in each version of Soft Color Calibrator (Windows) and SoftCal Camera (Android, iPhone and iPad). All the
 apps share one version number. The newest version comes first.
 
+## Unreleased
+
+### Soft Color Calibrator (Windows 11)
+
+- A measurement no longer stops with "GetDeviceGammaRamp failed" when the graphics driver does not give the display's
+  calibration curves, for example while a TV comes back from HDR. SoftCal waits for them up to 15 seconds, then
+  measures without them and says so
+  ([issue 3](https://github.com/alexandrewillame/soft-color-calibrator/issues/3)).
+- After a crash, everything is put back even when another program (an antivirus, a second SoftCal) briefly holds one of
+  SoftCal's recovery files open. Before, one such file could stop the remaining settings from being restored.
+- SoftCal waits longer (10 seconds instead of 3) for Windows to switch HDR or Auto Color Management off and back on.
+
+### SoftCal Camera (Android)
+
+- **Email me the link** and **Share…** send the Windows app's download link to your PC. They show until a PC has
+  connected once.
+- The page scrolls when it is taller than the screen (small phones, large text).
+
 ## 0.1.1
 
 ### Soft Color Calibrator (Windows 11)
