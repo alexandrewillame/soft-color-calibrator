@@ -12,7 +12,8 @@ exactly as with a webcam.
      from that source when Android asks). Google Play: coming soon.
    - **iPhone and iPad:** App Store coming soon (TestFlight on invitation until then).
 2. **Open it** on the phone, on the same Wi-Fi as the PC, and allow the camera (and on iOS, the local network). It
-   shows a 6-digit code.
+   shows a 6-digit code. SoftCal not on the PC yet? On Android, **Email me the link** prepares an email with the
+   download link: send it to yourself and open it on the PC. **Share…** sends the same link another way.
 3. **In SoftCal, step 2:** choose **Phone**, pick the phone from the list, type the code, click **Connect**.
 4. **Place the phone:** tape a short black paper tube around the main back camera (step 2 gives the length for your
    phone, 3–5 cm), rest it flat against the screen and prop the phone up so the camera looks straight at the screen.

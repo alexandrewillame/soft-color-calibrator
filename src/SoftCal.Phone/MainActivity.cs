@@ -36,11 +36,19 @@ public sealed class MainActivity : Activity
     /// <summary>The project on GitHub, where SoftCal for Windows is downloaded: this app does nothing without it.</summary>
     private const string ProjectUrl = "https://github.com/alexandrewillame/soft-color-calibrator";
 
+    /// <summary>Where the Windows app is downloaded: the link the user sends to their PC.</summary>
+    private const string DownloadUrl = ProjectUrl + "/releases/latest";
+
+    /// <summary>Set once a PC has connected: SoftCal is installed there, so the offer to send its link goes.</summary>
+    private const string PcSeen = "pc-seen";
+
     private static readonly Color Background = Color.Rgb(16, 18, 22);
     private static readonly Color Dim = Color.Rgb(150, 160, 175);
     private static readonly Color Bright = Color.Rgb(240, 243, 247);
     private static readonly Color Good = Color.Rgb(110, 210, 140);
     private static readonly Color Warn = Color.Rgb(240, 190, 90);
+    private static readonly Color Card = Color.Rgb(28, 33, 42);
+    private static readonly Color Accent = Color.Rgb(61, 139, 253);
 
     private readonly CancellationTokenSource _serving = new();
     private PhoneCamera? _camera;
@@ -57,6 +65,7 @@ public sealed class MainActivity : Activity
     private TextView _note = null!;
     private TextView _hint = null!;
     private TextView _getSoftCal = null!;
+    private View _sendLink = null!;
     private TextView _address = null!;
     private TextView _frames = null!;
     private TextView _problem = null!;
@@ -276,8 +285,16 @@ public sealed class MainActivity : Activity
             _hint.Text = "In SoftCal on the PC, choose Phone in the camera step, then type this code.";
         }
 
-        // Where to get SoftCal, until a PC connects (then it is there).
-        _getSoftCal.Visibility = status.State == PhoneServerState.Connected ? ViewStates.Gone : ViewStates.Visible;
+        // Where to get SoftCal, while no PC is connected. The offer to send its link goes for good once a PC has connected.
+        var connected = status.State == PhoneServerState.Connected;
+        var settings = GetPreferences(FileCreationMode.Private)!;
+        if (connected && !settings.GetBoolean(PcSeen, false))
+        {
+            settings.Edit()!.PutBoolean(PcSeen, true)!.Apply();
+        }
+
+        _sendLink.Visibility = settings.GetBoolean(PcSeen, false) ? ViewStates.Gone : ViewStates.Visible;
+        _getSoftCal.Visibility = connected ? ViewStates.Gone : ViewStates.Visible;
 
         // What just happened (SoftCal disconnected, a new code after wrong ones), under the state.
         _note.Text = status.Message ?? string.Empty;
@@ -326,6 +343,81 @@ public sealed class MainActivity : Activity
         }
     }
 
+    /// <summary>A new email in the phone's own mail app, with the link and what to do with it: the user types their
+    /// address and sends it, then opens it on the PC. This app sends nothing itself.</summary>
+    private void EmailLink()
+    {
+        var mail = new Intent(Intent.ActionSendto, Android.Net.Uri.Parse(
+            $"mailto:?subject={Uri.EscapeDataString(LinkSubject)}&body={Uri.EscapeDataString(LinkText)}"));
+        try
+        {
+            StartActivity(mail);
+        }
+        catch (ActivityNotFoundException)
+        {
+            // No mail app: any other way to send a text.
+            ShareLink();
+        }
+    }
+
+    /// <summary>The same text through Android's share sheet (a chat with oneself, Quick Share to the PC, notes…).</summary>
+    private void ShareLink()
+    {
+        var send = new Intent(Intent.ActionSend);
+        send.SetType("text/plain");
+        send.PutExtra(Intent.ExtraSubject, LinkSubject);
+        send.PutExtra(Intent.ExtraText, LinkText);
+        StartActivity(Intent.CreateChooser(send, "Send the link to your PC"));
+    }
+
+    private const string LinkSubject = "Install SoftCal on your Windows PC";
+
+    private const string LinkText =
+        "Open this link on your Windows 11 PC to install Soft Color Calibrator (free):\n"
+        + DownloadUrl + "\n\n"
+        + "1. Download the file ending in win-x64.zip and extract it to a folder where it will stay.\n"
+        + "2. Run SoftColorCalibrator.exe.\n"
+        + "3. In the Camera step, choose Phone and type the code SoftCal Camera shows on your phone.\n\n"
+        + "The PC and the phone must be on the same network.\n";
+
+    /// <summary>For whoever installs this app first: it does nothing without SoftCal on a PC, so its link can be sent
+    /// there.</summary>
+    private LinearLayout SendLinkCard()
+    {
+        var card = new LinearLayout(this) { Orientation = Android.Widget.Orientation.Vertical, Background = Rounded(Card) };
+        card.SetPadding(Dp(16), Dp(14), Dp(16), Dp(14));
+        card.AddView(Label("Not installed on your PC yet?", 16, Bright));
+        card.AddView(Label("This app works with Soft Color Calibrator, a free app for Windows 11. Send yourself the link and open it on your PC.", 14, Dim));
+        card.AddView(Gap(10));
+
+        var buttons = new LinearLayout(this) { Orientation = Android.Widget.Orientation.Horizontal };
+        buttons.AddView(PushButton("Email me the link", Accent, EmailLink), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        buttons.AddView(new Space(this), new LinearLayout.LayoutParams(Dp(10), 1));
+        buttons.AddView(PushButton("Share…", Color.Rgb(48, 56, 70), ShareLink), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        card.AddView(buttons);
+        return card;
+    }
+
+    private Button PushButton(string text, Color color, Action click)
+    {
+        var button = new Button(this) { Text = text, Background = Rounded(color), StateListAnimator = null };
+        button.SetAllCaps(false);
+        button.SetTextSize(ComplexUnitType.Sp, 15);
+        button.SetTextColor(Color.White);
+        button.SetMinHeight(Dp(48));
+        button.SetPadding(Dp(16), Dp(8), Dp(16), Dp(8));
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private Android.Graphics.Drawables.GradientDrawable Rounded(Color color)
+    {
+        var shape = new Android.Graphics.Drawables.GradientDrawable();
+        shape.SetColor(color);
+        shape.SetCornerRadius(Dp(10));
+        return shape;
+    }
+
     private View BuildLayout()
     {
         var page = new LinearLayout(this) { Orientation = Android.Widget.Orientation.Vertical };
@@ -368,8 +460,11 @@ public sealed class MainActivity : Activity
         _hint = Label(string.Empty, 16, Dim);
         page.AddView(_hint);
 
-        // Whoever installs this app first learns where SoftCal for the PC is: the address to type on the PC, which also
-        // opens in the phone's browser. Until a PC connects.
+        // Whoever installs this app first learns where SoftCal for the PC is: a card that sends its link, until a PC has
+        // connected once, and the address to type on the PC, which also opens in the phone's browser.
+        _sendLink = SendLinkCard();
+        var cardPlace = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(12) };
+        page.AddView(_sendLink, cardPlace);
         var address = ProjectUrl["https://".Length..];
         var line = new SpannableString($"Get SoftCal for Windows, free: {address}");
         line.SetSpan(new UnderlineSpan(), line.Length() - address.Length, line.Length(), SpanTypes.ExclusiveExclusive);
@@ -399,7 +494,11 @@ public sealed class MainActivity : Activity
         var root = new FrameLayout(this);
         root.SetBackgroundColor(Background);
         root.SetFitsSystemWindows(true);
-        root.AddView(page);
+
+        // On a small phone, or with large text, the page is taller than the screen.
+        var scroll = new ScrollView(this) { FillViewport = true };
+        scroll.AddView(page);
+        root.AddView(scroll);
         return root;
     }
 
