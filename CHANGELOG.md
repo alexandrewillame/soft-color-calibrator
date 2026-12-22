@@ -3,7 +3,7 @@
 What changes in each version of Soft Color Calibrator (Windows) and SoftCal Camera (Android, iPhone and iPad). All the
 apps share one version number. The newest version comes first.
 
-## Unreleased
+## 0.1.2
 
 ### Soft Color Calibrator (Windows 11)
 
