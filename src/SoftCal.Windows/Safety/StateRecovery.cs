@@ -46,13 +46,22 @@ public static class StateRecovery
         StateJournal journal,
         IEnumerable<IStateRestorer> restorers,
         bool includeLiveOwners = false,
+        Func<JournalEntry, bool>? filter = null) => Pass(journal, restorers, includeLiveOwners, filter).Results;
+
+    /// <summary>One recovery, and what it could not finish because another process kept journal files in use.</summary>
+    internal static RecoveryPass Pass(
+        StateJournal journal,
+        IEnumerable<IStateRestorer> restorers,
+        bool includeLiveOwners = false,
         Func<JournalEntry, bool>? filter = null)
     {
         ArgumentNullException.ThrowIfNull(journal);
         ArgumentNullException.ThrowIfNull(restorers);
         var byKind = restorers.ToDictionary(r => r.Kind, StringComparer.Ordinal);
         var results = new List<RecoveryResult>();
-        var entries = journal.Pending()
+        var tried = new List<JournalEntry>();
+        var notRemoved = new List<JournalEntry>();
+        var entries = journal.Pending(null, out var complete)
             .Where(e => includeLiveOwners || !e.Owner.IsAlive())
             .Where(e => filter?.Invoke(e) ?? true)
             .OrderByDescending(e => e.CreatedUtc);
@@ -77,14 +86,27 @@ public static class StateRecovery
                 }
             }
 
-            if (result.Outcome == RestoreOutcome.Restored)
+            // An entry that cannot be removed now must not stop the others: it stays, and is restored again later.
+            tried.Add(entry);
+            if (result.Outcome == RestoreOutcome.Restored && !journal.TryRemove(entry))
             {
-                journal.Remove(entry.Kind, entry.Key);
+                notRemoved.Add(entry);
+                result = result with { Message = result.Message + " (its journal entry is in use and could not be removed yet)" };
             }
 
             results.Add(new RecoveryResult(entry.Kind, entry.Key, result.Outcome, result.Message));
         }
 
-        return results;
+        return new RecoveryPass(results, tried, notRemoved, complete);
     }
 }
+
+/// <param name="Results">What was done, one per entry.</param>
+/// <param name="Tried">The entries behind <paramref name="Results"/>.</param>
+/// <param name="NotRemoved">Restored, but still in the journal because their files stayed in use.</param>
+/// <param name="Complete">False when some entries could not even be read.</param>
+internal sealed record RecoveryPass(
+    IReadOnlyList<RecoveryResult> Results,
+    IReadOnlyList<JournalEntry> Tried,
+    IReadOnlyList<JournalEntry> NotRemoved,
+    bool Complete);

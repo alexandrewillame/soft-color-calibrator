@@ -15,6 +15,10 @@ public static class Guardian
 {
     public const string Verb = "guardian";
 
+    /// <summary>How long the guardian keeps coming back for journal files another process keeps in use. After that, the
+    /// next launch of the app restores them.</summary>
+    private static readonly TimeSpan Persistence = TimeSpan.FromSeconds(30);
+
     private static readonly Lock Gate = new();
     private static Process? _running;
 
@@ -104,7 +108,7 @@ public static class Guardian
 
         // Let the parent's handles (camera, physical monitors) close before touching the devices.
         Thread.Sleep(300);
-        var results = StateRecovery.Recover(journal, restorers);
+        var results = RecoverPersistently(journal, [.. restorers]);
         if (logPath is not null && results.Count > 0)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
@@ -112,6 +116,34 @@ public static class Guardian
         }
 
         return results;
+    }
+
+    /// <summary>Recovers, then comes back for the entries whose files were in use. Each entry is restored once: by a
+    /// later pass the user may have changed the setting again.</summary>
+    private static List<RecoveryResult> RecoverPersistently(StateJournal journal, IReadOnlyList<IStateRestorer> restorers)
+    {
+        var waiting = Stopwatch.StartNew();
+        var pass = StateRecovery.Pass(journal, restorers);
+        var results = pass.Results.ToList();
+        var tried = pass.Tried.Select(IdentityOf).ToHashSet();
+        var notRemoved = pass.NotRemoved.ToList();
+        while ((notRemoved.Count > 0 || !pass.Complete) && waiting.Elapsed < Persistence)
+        {
+            Thread.Sleep(500);
+            notRemoved.RemoveAll(journal.TryRemove);
+            if (!pass.Complete)
+            {
+                pass = StateRecovery.Pass(journal, restorers, filter: e => !tried.Contains(IdentityOf(e)));
+                results.AddRange(pass.Results);
+                tried.UnionWith(pass.Tried.Select(IdentityOf));
+                notRemoved.AddRange(pass.NotRemoved);
+            }
+        }
+
+        return results;
+
+        static (string Kind, string Key, ProcessIdentity Owner, DateTimeOffset Created) IdentityOf(JournalEntry e) =>
+            (e.Kind, e.Key, e.Owner, e.CreatedUtc);
     }
 
     private static void WaitForExit(ProcessIdentity parent)

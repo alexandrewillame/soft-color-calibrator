@@ -99,6 +99,84 @@ public sealed class SafetyLayerTests : IDisposable
     }
 
     [Fact]
+    public void A_journal_file_that_stays_locked_does_not_stop_the_other_restores()
+    {
+        // Another process (an antivirus, a second SoftCal) reads the newest entry, the first one restored.
+        var restored = new List<string>();
+        SaveForDeadOwner("1", "2", "3");
+        using (Hold("3", FileShare.Read))
+        {
+            var results = StateRecovery.Recover(new StateJournal(_directory), [Recording(restored)]);
+
+            restored.Should().Equal("3", "2", "1");
+            results.Should().HaveCount(3).And.OnlyContain(r => r.Outcome == RestoreOutcome.Restored);
+        }
+
+        new StateJournal(_directory).Pending().Should().ContainSingle(e => e.Key == "3", "an entry that could not be removed is kept, never lost");
+    }
+
+    [Theory]
+    [InlineData(FileShare.Read)] // Can be read, not removed.
+    [InlineData(FileShare.None)] // Cannot even be read.
+    public async Task A_journal_file_locked_for_a_moment_is_waited_for(FileShare share)
+    {
+        var restored = new List<string>();
+        SaveForDeadOwner("1", "2", "3");
+        var release = ReleaseLaterAsync(Hold("2", share), 200);
+
+        StateRecovery.Recover(new StateJournal(_directory), [Recording(restored)]);
+
+        await release;
+        restored.Should().Equal("3", "2", "1");
+        new StateJournal(_directory).Pending().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(FileShare.Read)]
+    [InlineData(FileShare.None)]
+    public async Task The_guardian_comes_back_for_a_journal_file_locked_for_longer_and_restores_each_device_once(FileShare share)
+    {
+        var restored = new List<string>();
+        var deadOwner = SaveForDeadOwner("1", "2", "3");
+        var release = ReleaseLaterAsync(Hold("2", share), 2500);
+
+        var results = Guardian.Run(deadOwner, new StateJournal(_directory), [Recording(restored)]);
+
+        await release;
+        restored.Should().BeEquivalentTo("1", "2", "3");
+        results.Should().HaveCount(3).And.OnlyContain(r => r.Outcome == RestoreOutcome.Restored);
+        new StateJournal(_directory).Pending().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Recovery_never_removes_an_entry_a_new_run_wrote_meanwhile()
+    {
+        SaveForDeadOwner("1");
+        var live = new StateJournal(_directory);
+        var restorer = new FakeRestorer("ok", _ =>
+        {
+            live.Save("ok", "1", "the new run's original");
+            return RestoreResult.Restored("ok");
+        });
+
+        StateRecovery.Recover(new StateJournal(_directory), [restorer]);
+
+        live.Pending().Should().ContainSingle().Which.Owner.Should().Be(ProcessIdentity.Current);
+    }
+
+    [Fact]
+    public void Reading_the_journal_does_not_keep_its_owner_from_removing_an_entry()
+    {
+        var journal = new StateJournal(_directory);
+        journal.Save("ok", "1", 1);
+        using (Hold("1", FileShare.ReadWrite | FileShare.Delete))
+        {
+            journal.Remove("ok", "1");
+            journal.Pending().Should().BeEmpty();
+        }
+    }
+
+    [Fact]
     public void Guardian_command_lines_round_trip()
     {
         var parent = new ProcessIdentity(1234, new DateTimeOffset(2026, 10, 15, 8, 0, 0, TimeSpan.Zero));
@@ -128,6 +206,31 @@ public sealed class SafetyLayerTests : IDisposable
         restorer.Restore(entry).Outcome.Should().Be(RestoreOutcome.Restored);
         device.Current.IsIdentity.Should().BeTrue();
     }
+
+    private static FakeRestorer Recording(List<string> restored) =>
+        new("ok", e => { restored.Add(e.Key); return RestoreResult.Restored("ok"); });
+
+    private static async Task ReleaseLaterAsync(FileStream held, int milliseconds)
+    {
+        await Task.Delay(milliseconds, TestContext.Current.CancellationToken);
+        await held.DisposeAsync();
+    }
+
+    private ProcessIdentity SaveForDeadOwner(params string[] keys)
+    {
+        var deadOwner = ProcessIdentity.Current with { StartTimeUtc = DateTimeOffset.UnixEpoch };
+        var journal = new StateJournal(_directory, deadOwner);
+        foreach (var key in keys)
+        {
+            journal.Save("ok", key, key);
+            Thread.Sleep(5);
+        }
+
+        return deadOwner;
+    }
+
+    private FileStream Hold(string key, FileShare share) =>
+        new(Path.Combine(_directory, $"ok-{key}.json"), FileMode.Open, FileAccess.Read, share);
 
     private sealed class FakeRestorer(string kind, Func<JournalEntry, RestoreResult> restore) : IStateRestorer
     {

@@ -83,7 +83,7 @@ public sealed class GammaRampGuard : IDisposable
                 var device = open(entry.Key);
                 if (device.Write(original) && device.Read().SameAs(original))
                 {
-                    journal.Remove(JournalKind, entry.Key);
+                    journal.TryRemove(entry); // In use by another process: it stays for the next recovery.
                     restored.Add(entry.Key);
                 }
                 else

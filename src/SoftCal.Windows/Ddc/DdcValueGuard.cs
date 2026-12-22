@@ -73,9 +73,10 @@ public sealed class DdcValueGuard(IVcpChannel channel, StateJournal journal)
             var key = EntryKey(_channel.Key, code);
             var ok = await _channel.WriteAsync(code, value, cancellationToken).ConfigureAwait(false)
                 && await ReadsBackAsync(_channel, code, value, cancellationToken).ConfigureAwait(false);
-            if (ok)
+
+            // An entry that stays in use must not keep the other values from being put back: it is kept for later.
+            if (ok && _journal.TryRemove(JournalKind, key))
             {
-                _journal.Remove(JournalKind, key);
                 _originals.RemoveAt(i);
             }
 
