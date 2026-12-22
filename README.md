@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Soft Color Calibrator: calibrate your monitor with a webcam or your phone. It sets the monitor itself over DDC/CI, no color profile needed" width="100%">
+  <img src="docs/assets/banner.png" alt="Soft Color Calibrator, a free screen color calibrator for Windows: calibrate your monitor with a webcam or your phone. It sets the monitor itself over DDC/CI, no color profile needed" width="100%">
 </p>
 
 <p align="center">
@@ -11,10 +11,11 @@
 
 # Soft Color Calibrator
 
-**Tune your monitor with a camera you already own, your smartphone or a USB webcam, and make its white match another
-screen's.** Soft Color Calibrator (SoftCal) is a free Windows app. It measures your monitor, then **changes the
-monitor's own settings** (brightness, contrast, red, green and blue) over DDC/CI. The correction is saved in the 
-monitor settings directly: nothing runs at startup, and it stays when you plug the monitor into another computer.
+**A free screen color calibrator for Windows that uses a camera you already own: your smartphone or a USB webcam.**
+Soft Color Calibrator (SoftCal) calibrates your monitor and makes its white match another screen's. It measures the
+screen, then **changes the monitor's own settings** (brightness, contrast, red, green and blue) over DDC/CI. The
+correction is saved in the monitor settings directly: nothing runs at startup, and it stays when you plug the monitor
+into another computer.
 
 **[Download for Windows](https://github.com/alexandrewillame/soft-color-calibrator/releases/latest)** ·
 [Report a problem](https://github.com/alexandrewillame/soft-color-calibrator/issues)
@@ -26,7 +27,7 @@ monitor settings directly: nothing runs at startup, and it stays when you plug t
   </tr>
 </table>
 
-## It sets your monitor directly
+## Screen calibration, set in the monitor itself
 
 <p align="center"><img src="docs/assets/screens/sets-the-monitor.png" alt="SoftCal, on the PC, writes over DDC/CI through the display cable to the monitor's own settings: Contrast 70 to 50, Red, Green and Blue 100 to 96, 90 and 99. No color profile to install, every app and game sees it, put back if a run stops" width="100%"></p>
 
@@ -34,7 +35,7 @@ SoftCal changes the monitor's **Brightness**, **Contrast** and **Red, Green, Blu
 your display cable, as the monitor's buttons would. Each value is measured again after it is set, and everything
 SoftCal changes is put back if a run stops, even after a crash.
 
-## What it's for
+## When to calibrate your screen
 
 - **Two monitors that don't match.** Different models, or the same model from another batch: one looks bluer or
   yellower than the other. SoftCal sets the second monitor's red, green and blue until its white matches the first
@@ -55,8 +56,8 @@ monitor itself.
 
 ## SoftCal vs a colorimeter
 
-SoftCal compares; it does not measure absolute values, because a camera cannot tell absolute color or brightness, as opposed 
-to a colorimeter (Calibrite Display, Datacolor Spyder and the likes).
+A hardware screen calibrator (Calibrite Display, Datacolor Spyder and the likes) is a colorimeter: it measures absolute
+color and brightness. A camera cannot, so SoftCal compares instead.
 
 | | Colorimeter | SoftCal |
 |---|---|---|
@@ -166,7 +167,7 @@ screens are drawn from SoftCal Camera's layout.</sub>
    folder where it will stay (an installed calibration file starts SoftCal's loader from there).
 2. Run `SoftColorCalibrator.exe`. If Windows says it protected your PC: **More info**, then **Run anyway** (the app
    is not signed with a paid certificate; its source is all here). Nothing else to install.
-3. **To measure with a phone:** install `SoftCalCamera-<version>.apk` from the same release on the phone (Google Play
+3. **To calibrate your screen with a phone:** install `SoftCalCamera-<version>.apk` from the same release on the phone (Google Play
    and the App Store are coming soon), open it, and in SoftCal choose **Phone** in the Camera step and type the code it
    shows. [More about the phone app](docs/phone-link.md).
 
