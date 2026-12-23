@@ -18,20 +18,24 @@ using SoftCal.Windows.OsState;
 namespace SoftCal.App;
 
 /// <summary>
-/// The window: four steps for the monitor settings (your monitor → camera → measure → result), and two advanced
-/// screens (the full display report and the Windows calibration file) reached from the menu's Advanced section.
+/// The window: six steps (before you start → your monitor → camera → measure → result → put things back), and two
+/// advanced screens (the full display report and the Windows calibration file) reached from the menu's Advanced section.
 /// </summary>
 public partial class MainWindow : Window
 {
-    private const int MonitorIndex = 0;
-    private const int CameraIndex = 1;
-    private const int MeasureIndex = 2;
-    private const int ResultIndex = 3;
-    private const int ReportIndex = 4;
-    private const int CalibrateIndex = 5;
+    private const int StartIndex = 0;
+    private const int MonitorIndex = 1;
+    private const int CameraIndex = 2;
+    private const int MeasureIndex = 3;
+    private const int ResultIndex = 4;
+    private const int FinishIndex = 5;
+    private const int ReportIndex = 6;
+    private const int CalibrateIndex = 7;
 
     /// <summary>The steps of the main flow (the advanced screens come after them).</summary>
-    private const int MainSteps = 4;
+    private const int MainSteps = 6;
+
+    private const string SimulatorValues = "Simulator: filled in for you. Change any value you like.";
 
     private readonly FrameworkElement[] _steps;
 
@@ -49,6 +53,9 @@ public partial class MainWindow : Window
     private int _reached;
     private bool _showingStep;
 
+    /// <summary>Next was clicked while something is still missing: what is missing stands out until it is there.</summary>
+    private bool _nextRefused;
+
     /// <summary>The main step an advanced screen was opened from (Back returns there).</summary>
     private int _cameFrom;
 
@@ -65,11 +72,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _steps = [MonitorStep, CameraStep, MeasureStep, ResultStep, ReportStep, CalibrateStep];
+        WindowTexts.Translate(this);
+        ListLanguages();
+        _steps = [StartStep, MonitorStep, CameraStep, MeasureStep, ResultStep, FinishStep, ReportStep, CalibrateStep];
         _monitors = DisplayEnumerator.List();
         MonitorList.ItemsSource = MonitorNames(_monitors);
         MonitorList.SelectedIndex = DefaultMonitor();
-        PresetBox.ItemsSource = PresetChoices;
+        PresetBox.ItemsSource = PresetChoices.Select(Tr).ToList();
         _blockerTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => LookForBlockers(), Dispatcher);
         Closing += OnClosing;
 
@@ -88,15 +97,25 @@ public partial class MainWindow : Window
             {
                 CheckBlockers();
             }
+
+            ShowChecklist();
         };
-        ShowStep(MonitorIndex);
+        ShowStep(StartIndex);
         _blockerTimer.Start();
 
-        // Step 2 opens with the camera used last time (a webcam, or the phone, which is then looked for again).
+        // The camera step opens with the camera used last time (a webcam, or the phone, which is then looked for again).
         RestoreCameraChoice();
 
-        // Step 1 reads the monitor (await): only once the window runs, so the reply comes back on the UI thread.
-        Loaded += (_, _) => OnEnter(MonitorIndex);
+        // The monitor is read (await) while the user goes through the first page: only once the window runs, so the reply
+        // comes back on the UI thread.
+        Loaded += (_, _) =>
+        {
+            ShowSimulatorState();
+            RefreshPreflight();
+            ListReferences();
+            LoadMonitorSettings();
+            OnEnter(StartIndex);
+        };
     }
 
     /// <summary>The display measured last (its saved settings are the newest), else the one that is not the main
@@ -127,7 +146,7 @@ public partial class MainWindow : Window
     private DisplayMonitor? SelectedMonitor => MonitorList.SelectedIndex >= 0 && MonitorList.SelectedIndex < _monitors.Count ? _monitors[MonitorList.SelectedIndex] : null;
 
     private static List<string> MonitorNames(IReadOnlyList<DisplayMonitor> monitors) =>
-        [.. monitors.Select(m => $"{m.FriendlyName ?? m.DeviceName} — {m.Bounds.Width}×{m.Bounds.Height}{(m.IsPrimary ? " (main display)" : string.Empty)}")];
+        [.. monitors.Select(m => $"{Tr(m.FriendlyName ?? m.DeviceName)} — {m.Bounds.Width}×{m.Bounds.Height}{(m.IsPrimary ? $" ({Tr("main display")})" : string.Empty)}")];
 
     /// <summary>Closing while SoftCal measures or changes settings asks first, then stops the run and closes once it has
     /// put back what it changed (closing at once would leave that to the guardian, or leave an install half done).</summary>
@@ -138,7 +157,7 @@ public partial class MainWindow : Window
             e.Cancel = true;
             if (!_closeWhenIdle && MessageBox.Show(
                     this,
-                    "SoftCal is measuring or changing settings. Stop and close? It puts back what it changed first.",
+                    Tr("SoftCal is measuring or changing settings. Stop and close? It puts back what it changed first."),
                     Title,
                     MessageBoxButton.OKCancel,
                     MessageBoxImage.Question,
@@ -164,7 +183,7 @@ public partial class MainWindow : Window
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => _monitorsStale = true);
 
     /// <summary>Reads the displays again (handles and bounds go stale when a monitor is switched off and on, or the layout
-    /// changes). The chosen display stays chosen while it is there; when it is gone, the default one is chosen and step 1
+    /// changes). The chosen display stays chosen while it is there; when it is gone, the default one is chosen and step 2
     /// starts again for it.</summary>
     private void RefreshMonitors()
     {
@@ -234,7 +253,7 @@ public partial class MainWindow : Window
     {
         _result = null;
         _runEnding = null;
-        _reached = _step < MainSteps ? Math.Min(_reached, _step) : MonitorIndex;
+        _reached = _step < MainSteps ? Math.Min(_reached, _step) : StartIndex;
         CameraReadyCheck.IsChecked = false;
         ResultRows.ItemsSource = null;
         ResultLimits.ItemsSource = null;
@@ -268,8 +287,8 @@ public partial class MainWindow : Window
     {
         var previous = ReferenceList.SelectedItem as string;
         _references = Simulated ? [] : [.. _monitors.Where(m => m.DeviceName != SelectedMonitor?.DeviceName)];
-        List<string> names = Simulated ? ["The simulator's reference screen"] : [.. _references.Select(m => m.FriendlyName ?? m.DeviceName)];
-        names.Add("Don't change the white");
+        List<string> names = Simulated ? [Tr("The simulator's reference screen")] : [.. _references.Select(m => Tr(m.FriendlyName ?? m.DeviceName))];
+        names.Add(Tr("Don't change the white"));
         ReferenceList.ItemsSource = names;
         ReferenceList.SelectedIndex = previous is null ? 0 : Math.Max(0, names.IndexOf(previous));
     }
@@ -310,6 +329,7 @@ public partial class MainWindow : Window
 
     private void ShowStep(int step, bool reach = true)
     {
+        _nextRefused &= _step == step;
         _step = step;
         if (reach && step < MainSteps)
         {
@@ -329,8 +349,11 @@ public partial class MainWindow : Window
         UpdateNavigation();
     }
 
-    /// <summary>Back, Next and the menu follow the current step: Next is greyed out (with the reason beside it) until
-    /// the step is complete, and only steps already reached can be clicked.</summary>
+    /// <summary>
+    /// Back, Next and the menu follow the current step. Next is always there to click, with what comes next beside it, or
+    /// what is still missing; clicked then, it takes the user to what is missing. Only the measurement has none until
+    /// there is a result: Start is the button there. Only steps already reached can be clicked in the menu.
+    /// </summary>
     private void UpdateNavigation()
     {
         if (_steps is null)
@@ -343,10 +366,17 @@ public partial class MainWindow : Window
         var busy = Busy;
         var advanced = _step >= MainSteps;
         BackButton.IsEnabled = !busy && (advanced || _step > 0);
-        NextButton.Visibility = !advanced && _step < MainSteps - 1 ? Visibility.Visible : Visibility.Collapsed;
+        NextButton.Visibility = !advanced && (_step != MeasureIndex || _result is not null) ? Visibility.Visible : Visibility.Collapsed;
+        NextButton.Content = Tr(_step != FinishIndex ? "Next" : Simulated ? "Leave the simulator" : "Close SoftCal");
+        NextButton.IsEnabled = !busy;
         var canLeave = CanLeave(_step, out var why);
-        NextButton.IsEnabled = !busy && canLeave;
-        NextHint.Text = busy || canLeave || advanced ? string.Empty : why;
+        _nextRefused &= !canLeave;
+        NextHint.Text = busy || advanced || _step == FinishIndex ? string.Empty
+            : canLeave ? TrFormat("Next: {0}", (StepList.Items[_step + 1] as ListBoxItem)?.Content)
+            : Tr(why);
+        NextHint.Foreground = (Brush)FindResource(canLeave ? "TextDimBrush" : _nextRefused ? "WarnBrush" : "TextBrush");
+        NextHint.FontWeight = _nextRefused ? FontWeights.SemiBold : FontWeights.Normal;
+        UpdateGuides();
         for (var i = 0; i < StepList.Items.Count; i++)
         {
             if (StepList.Items[i] is ListBoxItem item)
@@ -358,6 +388,7 @@ public partial class MainWindow : Window
         ReportNavButton.IsEnabled = !busy;
         CalibrationNavButton.IsEnabled = !busy;
         SimulatedCheck.IsEnabled = !busy;
+        LanguageBox.IsEnabled = !busy;
         StartButton.IsEnabled = !busy && !BlockedHere;
 
         // Asked to close while busy: now that the run has stopped, close.
@@ -378,7 +409,6 @@ public partial class MainWindow : Window
             MonitorIndex when SelectedMonitor is null && !Simulated => "Choose a display.",
             MonitorIndex when !Simulated && _preflight?.Findings.Any(BlocksMeasuring) == true => "Fix what is shown above first.",
             MonitorIndex when formError is not null => formError,
-            MonitorIndex when _profileDiffers is { } profile => $"{profile} differs from the monitor: load it or save to it first.",
             CameraIndex when BlockedHere => "Turn off what is shown above first.",
             CameraIndex when !Simulated && _monitors.Count < 2 => SecondScreenNeeded,
             CameraIndex when !Simulated && UsePhone && MeasuringPhone is null => "Connect the phone first: open SoftCal Camera on it and type the code it shows.",
@@ -397,10 +427,96 @@ public partial class MainWindow : Window
 
     private void Next_Click(object sender, RoutedEventArgs e)
     {
-        if (CanLeave(_step, out _))
+        if (_step == FinishIndex)
         {
-            GoTo(Math.Min(MainSteps - 1, _step + 1));
+            if (Simulated)
+            {
+                SimulatedCheck.IsChecked = false;
+            }
+            else
+            {
+                Close();
+            }
+
+            return;
         }
+
+        if (!CanLeave(_step, out _))
+        {
+            ShowWhatIsMissing();
+            return;
+        }
+
+        // Profiles in use, and the one chosen is not what the monitor has: which one to go on with is the user's call.
+        if (_step == MonitorIndex && _profileDiffers is { } profile && ProfilesExpander.IsExpanded && ChosenProfile is { } chosen)
+        {
+            switch (ConfirmDialog.Choose(
+                this,
+                Tr("Your monitor"),
+                TrFormat("The profile {0} has other settings than the monitor. Which ones do you want to start from?", profile),
+                ProfileComparison.Describe(CurrentMonitorSettings(), chosen.Settings),
+                Tr("The monitor's (as it is now)"),
+                Tr("The profile's (load them first)"),
+                TrFormat("Either way, the result is kept in {0}.", profile)))
+            {
+                case null:
+                    return;
+                case false:
+                    ApplyProfile_Click(sender, e);
+                    return;
+            }
+        }
+
+        GoTo(_step + 1);
+    }
+
+    /// <summary>Next was clicked too early: the reason stands out, and the page scrolls to what it is about.</summary>
+    private void ShowWhatIsMissing()
+    {
+        _nextRefused = true;
+        UpdateNavigation();
+        FrameworkElement? missing = _step switch
+        {
+            MonitorIndex when FindingList.Items.Count > 0 && _preflight?.Findings.Any(BlocksMeasuring) == true => FindingList,
+            MonitorIndex => _missingBox,
+            CameraIndex when BlockedHere => BlockerBanner,
+            CameraIndex when UsePhone && MeasuringPhone is null => PhoneCodeBox,
+            CameraIndex => CameraReadyCheck,
+            _ => null,
+        };
+        if (missing is null)
+        {
+            return;
+        }
+
+        MoreSettingsExpander.IsExpanded |= MoreSettingsExpander.IsAncestorOf(missing);
+        missing.BringIntoView();
+        missing.Focus();
+        (missing as TextBox)?.SelectAll();
+    }
+
+    /// <summary>What to do on the page, at its top, in one or two sentences: it follows what the page still needs.</summary>
+    private void UpdateGuides()
+    {
+        StartGuide.Text = Tr(Simulated
+            ? "Before a real measurement, go through this list. In the simulator, just click Next."
+            : "Go through this list, then click Next. Tick what is done; the ticks are only for you. The last page reminds you to put things back.");
+        var blocked = !Simulated && _preflight?.Findings.Any(BlocksMeasuring) == true;
+        MonitorGuide.Text = Tr(Simulated
+            ? "The pretend monitor's settings are filled in: click Next. With a real monitor, SoftCal reads them or you copy them from its menu."
+            : blocked ? "First turn off what is shown below."
+            : _readingDdc ? "One moment: SoftCal is reading the monitor's settings."
+            : ValidateMonitorForm() is not null ? "Open your monitor's own menu (the buttons on the monitor) and copy its values into the boxes marked 'Type it'. Nothing changes on the monitor here."
+            : "Compare the values below with your monitor's own menu and correct any that are wrong, then click Next. Nothing changes on the monitor here.");
+        CameraGuide.Text = Tr(Simulated
+            ? "The simulator needs no camera: click Next. For a real measurement, the camera rests on the screen as described here."
+            : "Rest the camera on the outlined area of the measured display, tick 'The camera is in place', then click Next.");
+        MeasureGuide.Text = Tr(Simulated
+            ? "Click Start to see how a measurement goes. It is played with the pretend monitor and camera: your monitor is not touched."
+            : "Click Start and leave the camera where it is. It takes about 2–3 minutes; SoftCal asks here when something needs changing.");
+        FinishGuide.Text = Tr(Simulated
+            ? "That was the whole tour. Nothing was changed, so there is nothing to put back; after a real measurement, this page helps you put back what you turned off."
+            : "You can take the camera away. What SoftCal changed for measuring is already put back; below is what you may have turned off yourself.");
     }
 
     private void StepList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -424,8 +540,13 @@ public partial class MainWindow : Window
 
         if (!reachable)
         {
-            // Not reachable from here: put the selection back on the current step.
+            // Not reachable from here: put the selection back on the current step, and say what is missing.
             ShowStep(_step, reach: false);
+            if (!Busy && !CanLeave(_step, out _))
+            {
+                ShowWhatIsMissing();
+            }
+
             return;
         }
 
@@ -487,7 +608,7 @@ public partial class MainWindow : Window
             BlockerBanner.Visibility = Visibility.Collapsed;
         }
 
-        // SoftCal's window stays off the measured screen only while the camera rests on it (steps 2 and 3), and the
+        // SoftCal's window stays off the measured screen only while the camera rests on it (the camera and measure steps), and the
         // aiming area keeps that screen dark until a measurement covers it.
         if (step is not (CameraIndex or MeasureIndex))
         {
@@ -497,6 +618,10 @@ public partial class MainWindow : Window
 
         switch (step)
         {
+            case StartIndex:
+            case FinishIndex:
+                ShowChecklist();
+                break;
             case MonitorIndex:
                 RefreshPreflight();
                 ListReferences();
@@ -523,52 +648,9 @@ public partial class MainWindow : Window
         UpdateNavigation();
     }
 
-    /// <summary>
-    /// The simulator and the real display are two worlds: switching starts again from step 1 for the one chosen, and
-    /// nothing measured, placed or typed for the other is used (a real run never starts from the demo's values, nor saves
-    /// them as the real monitor's). Step 1's edits are kept for the mode they were made in; an advanced screen is
-    /// prepared again for the new mode.
-    /// </summary>
-    private void Simulated_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded)
-        {
-            return;
-        }
-
-        if (_step == MonitorIndex && _formKey is { } previousKey && ValidateMonitorForm() is null)
-        {
-            Profiles.SaveCurrent(previousKey, CurrentMonitorSettings());
-        }
-
-        ShowSimulatorState();
-        CloseAim();
-        ResetLaterSteps();
-
-        // Every step after the first is to be done again in the other world.
-        _reached = MonitorIndex;
-        if (_step is CameraIndex or MeasureIndex or ResultIndex)
-        {
-            GoTo(MonitorIndex);
-        }
-        else
-        {
-            RefreshPreflight();
-            ListReferences();
-            LoadMonitorSettings();
-            if (_step >= MainSteps)
-            {
-                OnEnter(_step);
-            }
-        }
-
-        CheckBlockers();
-        UpdateNavigation();
-    }
-
     private void MonitorList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        // The constructor picks the default display: step 1's work then waits for Loaded (see the constructor).
+        // The constructor picks the default display: the first work then waits for Loaded (see the constructor).
         if (!IsLoaded || _refreshingMonitors)
         {
             return;
@@ -591,7 +673,7 @@ public partial class MainWindow : Window
         _blockers = Simulated ? [] : WindowsColorStateProbe.ReadMeasuringBlockers();
         var blocked = BlockedHere;
         BlockerList.ItemsSource = blocked
-            ? _blockers.Select(f => new PreflightItem($"{f.Message}{(f.Fix is null ? string.Empty : " " + f.Fix)}", f.Action)).ToList()
+            ? _blockers.Select(f => PreflightItem.Of(f)).ToList()
             : null;
         BlockerBanner.Visibility = blocked ? Visibility.Visible : Visibility.Collapsed;
         if (blocked != wasBlocked)
@@ -610,7 +692,7 @@ public partial class MainWindow : Window
         UpdateNavigation();
     }
 
-    /// <summary>The two-second look: on a screen that measures, the banner; on step 1, its list, when what blocks has
+    /// <summary>The two-second look: on a screen that measures, the banner; on step 2, its list, when what blocks has
     /// changed since it was read. Not while measuring (the measurement watches for itself) or on the simulator.</summary>
     private void LookForBlockers()
     {
@@ -630,6 +712,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        ShowChecklist();
         if (Measures(_step))
         {
             CheckBlockers();
@@ -642,25 +725,6 @@ public partial class MainWindow : Window
             {
                 RefreshPreflight();
             }
-        }
-    }
-
-    /// <summary>On the simulator, the display list and the DDC/CI reading have nothing to do: they are greyed out and
-    /// step 1 says the values are a pretend monitor's.</summary>
-    private void ShowSimulatorState()
-    {
-        MonitorList.IsEnabled = !Simulated;
-        ReadDdcButton.IsEnabled = !Simulated;
-        ReadDdcButton.Visibility = Simulated ? Visibility.Collapsed : Visibility.Visible;
-        TestDdcButton.IsEnabled = !Simulated;
-        TestDdcButton.Visibility = ReadDdcButton.Visibility;
-        if (Simulated)
-        {
-            DdcStatus.Text = "Simulator: type any values.";
-        }
-        else if (DdcStatus.Text.StartsWith("Simulator", StringComparison.Ordinal))
-        {
-            DdcStatus.Text = string.Empty;
         }
     }
 
@@ -681,12 +745,12 @@ public partial class MainWindow : Window
         var items = _preflight.Findings
             .Where(f => BlocksMeasuring(f) || f.Severity == FindingSeverity.Warning)
             .OrderByDescending(f => f.Severity)
-            .Select(f => new PreflightItem($"{f.Message}{(f.Fix is null ? string.Empty : " " + f.Fix)}", f.Action))
+            .Select(f => PreflightItem.Of(f))
             .ToList();
         if (Redirected is { } package)
         {
             items.Insert(0, new PreflightItem(
-                $"This copy runs inside another app ({package}): measuring works, installing a calibration does not. Start SoftCal from Explorer or the Start menu.",
+                Tr($"This copy runs inside another app ({package}): measuring works, installing a calibration does not. Start SoftCal from Explorer or the Start menu."),
                 null));
         }
 
@@ -697,11 +761,14 @@ public partial class MainWindow : Window
     /// <summary>Opens where the user fixes a finding; SoftCal changes nothing there itself.</summary>
     private void PreflightAction_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is not PreflightItem { Action: { } action })
+        if ((sender as FrameworkElement)?.DataContext is PreflightItem { Action: { } action })
         {
-            return;
+            Open(action);
         }
+    }
 
+    private void Open(PreflightAction action)
+    {
         try
         {
             var start = action.Target switch
@@ -715,7 +782,7 @@ public partial class MainWindow : Window
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            MessageBox.Show(this, $"Could not open it ({ex.Message}). Open it from the Start menu instead.", Title);
+            MessageBox.Show(this, Tr($"Could not open it ({ex.Message}). Open it from the Start menu instead."), Title);
         }
     }
 
@@ -724,7 +791,11 @@ public partial class MainWindow : Window
     {
         public Visibility ActionVisibility => Action is null ? Visibility.Collapsed : Visibility.Visible;
 
-        public string? ActionLabel => Action?.Label;
+        public string? ActionLabel => Tr(Action?.Label);
+
+        /// <summary>A finding as shown: what is wrong, and how to fix it.</summary>
+        public static PreflightItem Of(PreflightFinding finding) =>
+            new(Tr(finding.Message) + (finding.Fix is null ? string.Empty : " " + Tr(finding.Fix)), finding.Action);
     }
 
     /// <summary>The full display report (Advanced): the Quick plan, about 3 minutes.</summary>
@@ -737,7 +808,7 @@ public partial class MainWindow : Window
 
         if (!Simulated && (!HasCamera || CameraReadyCheck.IsChecked != true))
         {
-            ReportTitle.Text = "Place the camera first (step 2), then come back here.";
+            ReportTitle.Text = Tr("Place the camera first (step 3), then come back here.");
             return;
         }
 
@@ -746,10 +817,10 @@ public partial class MainWindow : Window
         CancelButton.IsEnabled = true;
         UpdateNavigation();
         BusyBar.Visibility = Visibility.Visible;
-        ReportTitle.Text = "Measuring… (about 3 minutes)";
+        ReportTitle.Text = Tr("Measuring… (about 3 minutes)");
         LogBox.Clear();
         var progress = new Progress<string>(line => LogBox.AppendText(line + Environment.NewLine));
-        var request = new MeasurementRequest(SelectedMonitor, MeasuringWebcam, Simulated, TnPanelCheck.IsChecked == true, CurrentProfileName, Phone: MeasuringPhone);
+        var request = new MeasurementRequest(SelectedMonitor, MeasuringWebcam, Simulated, SelectedPanel, CurrentProfileName, Phone: MeasuringPhone);
         try
         {
             await StopPreviewAsync();
@@ -760,18 +831,18 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
-            ReportTitle.Text = "Cancelled. Everything that was changed has been restored.";
+            ReportTitle.Text = Tr("Cancelled. Everything that was changed has been restored.");
         }
         catch (Exception ex) when (ex is MeasurementStoppedException or SoftCal.Core.Measurement.MeasurementException)
         {
-            ReportTitle.Text = "Stopped: " + ex.Message;
+            ReportTitle.Text = Tr("Stopped: " + ex.Message);
         }
 #pragma warning disable CA1031 // An async void handler must never let an error crash the app; it is shown and logged.
         catch (Exception ex)
 #pragma warning restore CA1031
         {
             var log = AppPaths.WriteErrorLog(ex);
-            ReportTitle.Text = $"Stopped by an unexpected error: {ex.GetType().Name}: {ex.Message}";
+            ReportTitle.Text = Tr($"Stopped by an unexpected error: {ex.GetType().Name}: {ex.Message}");
             LogBox.AppendText($"Details: {log}{Environment.NewLine}Everything that was changed is restored by the guardian.{Environment.NewLine}");
         }
         finally
@@ -810,9 +881,14 @@ public partial class MainWindow : Window
         File.WriteAllText(System.IO.Path.Combine(folder, stamp + ".log.txt"), LogBox.Text);
 
         var grays = report.Channels.MidGrayTint ?? (report.Channels.Confidence == Confidence.Low ? "not judged" : "neutral");
-        var mode = string.IsNullOrWhiteSpace(report.Profile) ? string.Empty : $" (profile {report.Profile})";
-        ReportTitle.Text = string.Create(CultureInfo.CurrentCulture, $"{report.DisplayName}{mode}: gamma {report.Tone.EffectiveGamma:0.00}, mid-grays {grays}, contrast {report.Contrast}");
-        ReportFindings.ItemsSource = report.Findings.OrderByDescending(f => f.Level).Select(f => $"{f.Level} · {f.Topic}: {f.Message}").ToList();
+        var name = string.IsNullOrWhiteSpace(report.Profile) ? report.DisplayName : TrFormat("{0} (profile {1})", report.DisplayName, report.Profile);
+        ReportTitle.Text = TrFormat(
+            "{0}: gamma {1}, mid-grays {2}, contrast {3}",
+            name,
+            report.Tone.EffectiveGamma.ToString("0.00", CultureInfo.CurrentCulture),
+            Tr(grays),
+            Tr(report.Contrast.ToString()));
+        ReportFindings.ItemsSource = report.Findings.OrderByDescending(f => f.Level).Select(f => $"{Tr(f.Level.ToString())} · {Tr(f.Topic)}: {Tr(f.Message)}").ToList();
         OpenReportButton.IsEnabled = true;
         ReportCompare.Visibility = Visibility.Visible;
         ReportCharts.Visibility = Visibility.Visible;
@@ -885,7 +961,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
-            MessageBox.Show(this, $"Could not open it: {ex.Message}", Title);
+            MessageBox.Show(this, Tr($"Could not open it: {ex.Message}"), Title);
         }
     }
 }

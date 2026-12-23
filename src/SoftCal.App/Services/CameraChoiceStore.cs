@@ -6,7 +6,7 @@ namespace SoftCal.App.Services;
 /// <summary>The camera used last time: a phone or a webcam, and where the phone was reached (its address, its name).</summary>
 internal sealed record CameraChoice(bool Phone, string? PhoneAddress = null, string? PhoneName = null);
 
-/// <summary>Remembers the camera chosen in step 2, so the step opens as it was left (and finds the same phone again).</summary>
+/// <summary>Remembers the camera chosen in step 3, so the step opens as it was left (and finds the same phone again).</summary>
 internal static class CameraChoiceStore
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using SoftCal.Core.Advisor;
+using SoftCal.Instruments.Simulated.Tests;
 using Xunit;
 
 namespace SoftCal.Core.Tests.Advisor;
@@ -34,6 +35,7 @@ public sealed class SettingsResultTests
         var settings = new Dictionary<OsdControlId, int> { [OsdControlId.Brightness] = 18, [OsdControlId.Contrast] = 50 };
 
         var rows = SettingsResult.Rows(BrightnessAndContrast, settings, settings, brightnessSetsBacklight: null, finalSteps: null, new ColorSettings("6500 K", 84, 85, 84));
+        ShownTexts.ShouldBeTranslated([.. rows.SelectMany(r => new[] { r.Setting, r.Why })]);
 
         rows.Select(r => r.Setting).Should().Equal("Brightness", "Contrast", SettingsResult.ColorRow);
         rows.Should().OnlyContain(r => r.Action == SettingAction.Keep && r.Before == r.After);
@@ -47,6 +49,7 @@ public sealed class SettingsResultTests
         var after = new Dictionary<OsdControlId, int> { [OsdControlId.Brightness] = 40, [OsdControlId.Contrast] = 60 };
 
         var rows = SettingsResult.Rows(BrightnessAndContrast, before, after, brightnessSetsBacklight: true, finalSteps: null, color: null);
+        ShownTexts.ShouldBeTranslated([.. rows.SelectMany(r => new[] { r.Setting, r.Why })]);
 
         rows.Should().HaveCount(2);
         rows[0].Action.Should().Be(SettingAction.Keep);
@@ -61,6 +64,7 @@ public sealed class SettingsResultTests
         var none = new Dictionary<OsdControlId, int>();
 
         var rows = SettingsResult.Rows(BrightnessAndContrast, none, none, null, null, new ColorSettings("user 1", 90, 80, 85));
+        ShownTexts.ShouldBeTranslated([.. rows.SelectMany(r => new[] { r.Setting, r.Why })]);
 
         rows.Should().ContainSingle();
         rows[0].Should().Be(rows[0] with { Setting = SettingsResult.ColorRow, Before = "90 / 80 / 85", After = "90 / 80 / 85", Action = SettingAction.Keep });
@@ -74,6 +78,7 @@ public sealed class SettingsResultTests
         var white = new WhiteMatchResult("VX2770 SERIES", new WhiteDifference(1.004, 0.996), new WhiteDifference(1.004, 0.996), Matched: true, Finished: true, "6500 K", "6500 K", new RgbGains(84, 85, 84), new RgbGains(84, 85, 84));
 
         var rows = SettingsResult.Rows(BrightnessAndContrast, none, none, null, null, new ColorSettings("6500 K", 84, 85, 84), white);
+        ShownTexts.ShouldBeTranslated([.. rows.SelectMany(r => new[] { r.Setting, r.Why })]);
 
         rows.Should().ContainSingle().Which.Should().Be(new SettingRow(SettingsResult.ColorRow, "84 / 85 / 84", "84 / 85 / 84", SettingAction.Keep, "The white already matches VX2770 SERIES."));
     }
@@ -86,6 +91,7 @@ public sealed class SettingsResultTests
         var white = new WhiteMatchResult("VX2770 SERIES", new WhiteDifference(0.86, 0.82), new WhiteDifference(1.003, 0.995), Matched: true, Finished: true, "6500 K", "User", new RgbGains(84, 85, 84), new RgbGains(97, 90, 100));
 
         var rows = SettingsResult.Rows(BrightnessAndContrast, none, none, null, null, new ColorSettings("6500 K", 84, 85, 84), white);
+        ShownTexts.ShouldBeTranslated([.. rows.SelectMany(r => new[] { r.Setting, r.Why })]);
 
         rows.Should().ContainSingle();
         rows[0].Should().Be(rows[0] with { Setting = SettingsResult.ColorRow, Before = "84 / 85 / 84", After = "97 / 90 / 100", Action = SettingAction.Changed });
@@ -99,6 +105,7 @@ public sealed class SettingsResultTests
         var white = new WhiteMatchResult("VX2770 SERIES", new WhiteDifference(0.86, 0.82), null, Matched: false, Finished: false, "6500 K", "User", new RgbGains(84, 85, 84), new RgbGains(100, 100, 100));
 
         var rows = SettingsResult.Rows(BrightnessAndContrast, none, none, null, null, null, white);
+        ShownTexts.ShouldBeTranslated([.. rows.SelectMany(r => new[] { r.Setting, r.Why })]);
 
         rows.Should().ContainSingle().Which.Why.Should().StartWith("Stopped before the white matched;");
     }
@@ -110,6 +117,7 @@ public sealed class SettingsResultTests
         var white = new WhiteMatchResult("VX2770 SERIES", null, null, Matched: false, Finished: false, "6500 K", "6500 K", new RgbGains(84, 85, 84), null, "The camera did not read the white of VX2770 SERIES.");
 
         var rows = SettingsResult.Rows(BrightnessAndContrast, none, none, null, null, null, white);
+        ShownTexts.ShouldBeTranslated([.. rows.SelectMany(r => new[] { r.Setting, r.Why })]);
 
         rows.Should().ContainSingle().Which.Should().Be(new SettingRow(SettingsResult.ColorRow, "84 / 85 / 84", "84 / 85 / 84", SettingAction.Keep, "The camera did not read the white of VX2770 SERIES."));
     }

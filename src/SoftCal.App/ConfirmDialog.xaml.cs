@@ -8,9 +8,12 @@ namespace SoftCal.App;
 /// Enter alone changes nothing.</summary>
 public partial class ConfirmDialog : Window
 {
+    private bool _other;
+
     private ConfirmDialog()
     {
         InitializeComponent();
+        WindowTexts.Translate(this);
         Loaded += (_, _) => CancelButton.Focus();
     }
 
@@ -26,6 +29,30 @@ public partial class ConfirmDialog : Window
         Show(dialog.Warning, warning);
         dialog.OkButton.Content = action;
         return dialog.ShowDialog() == true;
+    }
+
+    /// <summary>Two ways to go on: true for <paramref name="first"/> (the default), false for <paramref name="second"/>,
+    /// null when the user cancelled.</summary>
+    public static bool? Choose(Window owner, string title, string heading, IReadOnlyList<string> changes, string first, string second, string? note = null)
+    {
+        var dialog = new ConfirmDialog { Owner = owner, Title = title };
+        dialog.Heading.Text = heading;
+        dialog.Changes.ItemsSource = changes;
+        Show(dialog.Note, note);
+        Show(dialog.Warning, null);
+        dialog.OkButton.Content = first;
+        dialog.OtherButton.Content = second;
+        dialog.OtherButton.Visibility = Visibility.Visible;
+        dialog.CancelButton.IsDefault = false;
+        dialog.OkButton.IsDefault = true;
+        dialog.Loaded += (_, _) => dialog.OkButton.Focus();
+        return dialog.ShowDialog() == true ? !dialog._other : null;
+    }
+
+    private void Other_Click(object sender, RoutedEventArgs e)
+    {
+        _other = true;
+        DialogResult = true;
     }
 
     private static void Show(TextBlock block, string? text)

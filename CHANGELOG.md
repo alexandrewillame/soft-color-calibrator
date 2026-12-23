@@ -3,6 +3,33 @@
 What changes in each version of Soft Color Calibrator (Windows) and SoftCal Camera (Android, iPhone and iPad). All the
 apps share one version number. The newest version comes first.
 
+## Unreleased
+
+### Soft Color Calibrator (Windows 11)
+
+- **Before you start**, a new first step: a checklist of what disturbs a measurement, with buttons to the right Windows
+  settings. **Put things back**, a new last step, helps you turn them on again.
+- Clearer steps: each page says what to do next, and profiles are optional. When the monitor and the profile differ,
+  **Next** asks which settings to start from.
+- The simulator shows a red frame and says that nothing is measured or changed. It no longer gets stuck on
+  **Your monitor**.
+- OLED screens: choose **OLED** as the panel type, and SoftCal keeps the light of the whole screen the same during the
+  measurement, so that the screen's automatic dimming does not disturb it.
+- Windows calibration file: Windows 11's hardware calibration, optional and experimental. Windows then applies the
+  curves itself, without SoftCal's loader, where the graphics driver offers it.
+- Laptop screens without a name show as "Built-in display".
+- When SoftCal's folder cannot be written, the details of a crash are saved elsewhere, and the message says where.
+- SoftCal now speaks Arabic, French, German, Japanese, Korean, Brazilian Portuguese, Russian, Simplified Chinese, Spanish
+  and Turkish besides English. It starts in Windows' language; the list at the bottom of the menu changes it. The measurement log and saved reports
+  stay in English.
+
+### SoftCal Camera (Android, iPhone and iPad)
+
+- The same languages, following the phone's. On Android 13 and later, the phone's settings can also give the app its
+  own language.
+- **Android:** an ad banner (Google AdMob) at the bottom of the screen. The
+  [privacy policy](https://alexandrewillame.github.io/soft-color-calibrator/privacy.html) says what it collects.
+
 ## 0.1.2
 
 ### Soft Color Calibrator (Windows 11)

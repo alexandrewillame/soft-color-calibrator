@@ -21,6 +21,8 @@ namespace SoftCal.App.Services;
 /// <param name="PerUserWasOn">Whether 'Use my settings for this device' was on for the display before SoftCal.</param>
 /// <param name="UsesSoftCalLoader">SoftCal's own loader keeps the curves loaded. False for calibrations installed before
 /// it existed, which relied on Windows' loader.</param>
+/// <param name="Hardware">Windows itself applies the curves (hardware calibration, 'MHC2'): no loader is involved, neither
+/// SoftCal's nor Windows' own.</param>
 /// <param name="Profile">The SoftCal profile it was made for, as named when it was installed.</param>
 internal sealed record InstalledCalibration(
     string DisplayKey,
@@ -34,7 +36,8 @@ internal sealed record InstalledCalibration(
     string Target,
     string? TrialStamp = null,
     bool PerUserWasOn = false,
-    bool UsesSoftCalLoader = false)
+    bool UsesSoftCalLoader = false,
+    bool Hardware = false)
 {
     /// <summary>Records written before profiles named the picture mode instead: read as the profile, never written.</summary>
     [JsonPropertyName("pictureMode")]
@@ -107,10 +110,33 @@ internal static class CalibrationInstaller
         return records;
     }
 
-    /// <summary>The installed profile's curves as a GPU ramp; null when SoftCal's copy of the profile is missing.</summary>
+    /// <summary>The calibrations SoftCal's loader keeps loaded: all but the hardware ones, which Windows applies itself.</summary>
+    public static IReadOnlyList<InstalledCalibration> ForLoader() => [.. All().Where(r => !r.Hardware)];
+
+    /// <summary>Whether Windows and the display's driver say they can apply a hardware calibration.</summary>
+    public static bool SupportsHardware(DisplayMonitor? monitor)
+    {
+        try
+        {
+            return monitor is not null && DisplayTarget.Of(monitor) is { } target && DisplayColorCapabilities.Of(target).HardwareCalibration == true;
+        }
+        catch (Exception ex) when (Refused(ex) || ex is EntryPointNotFoundException)
+        {
+            // Windows 10 before 2004 has none of these calls.
+            return false;
+        }
+    }
+
+    /// <summary>What the graphics card must hold: the installed profile's curves, or linear ones under a hardware
+    /// calibration; null when SoftCal's copy of the profile is missing.</summary>
     public static GammaRamp? Ramp(InstalledCalibration record)
     {
         ArgumentNullException.ThrowIfNull(record);
+        if (record.Hardware)
+        {
+            return File.Exists(Path.Combine(ProfilesFolder, record.ProfileFile)) ? GammaRamp.Identity() : null;
+        }
+
         return Vcgt(record) is { } vcgt ? new GammaRamp([.. vcgt.Red], [.. vcgt.Green], [.. vcgt.Blue]) : null;
     }
 
@@ -132,8 +158,9 @@ internal static class CalibrationInstaller
         Directory.CreateDirectory(ProfilesFolder);
         await File.WriteAllBytesAsync(Path.Combine(ProfilesFolder, fileName), IccWriter.Write(profile), cancellationToken).ConfigureAwait(false);
         log.Add($"Wrote {fileName} (SoftCal's copy: {ProfilesFolder}).");
-        var ramp = new GammaRamp(curves.Ramp(0), curves.Ramp(1), curves.Ramp(2));
-        return await InstallFileAsync(monitor, displayKey, profileName, fileName, ramp, target, trialStamp, log, cancellationToken).ConfigureAwait(false);
+        var hardware = profile.Hardware is not null;
+        var ramp = hardware ? GammaRamp.Identity() : new GammaRamp(curves.Ramp(0), curves.Ramp(1), curves.Ramp(2));
+        return await InstallFileAsync(monitor, displayKey, profileName, fileName, ramp, hardware, target, trialStamp, log, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Installs a calibration SoftCal made earlier, from its copy of the profile file (a profile being applied
@@ -156,9 +183,17 @@ internal static class CalibrationInstaller
             return (null, log);
         }
 
-        var vcgt = IccReader.Read(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false)).Vcgt;
+        var saved = IccReader.Read(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false));
+        var hardware = saved.Hardware is not null;
+        if (hardware && !SupportsHardware(monitor))
+        {
+            log.Add($"{fileName} is a Windows hardware calibration, which this display's graphics driver does not offer now: create the calibration again without it.");
+            return (null, log);
+        }
+
+        var vcgt = saved.Vcgt;
         var ramp = vcgt is null ? GammaRamp.Identity() : new GammaRamp([.. vcgt.Red], [.. vcgt.Green], [.. vcgt.Blue]);
-        return await InstallFileAsync(monitor, displayKey, profileName, fileName, ramp, target, trialStamp, log, cancellationToken).ConfigureAwait(false);
+        return await InstallFileAsync(monitor, displayKey, profileName, fileName, ramp, hardware, target, trialStamp, log, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<(InstalledCalibration? Record, IReadOnlyList<string> Log)> InstallFileAsync(
@@ -167,6 +202,7 @@ internal static class CalibrationInstaller
         string? profileName,
         string fileName,
         GammaRamp ramp,
+        bool hardware,
         string target,
         string? trialStamp,
         List<string> log,
@@ -175,10 +211,14 @@ internal static class CalibrationInstaller
         InstalledCalibration? record;
         using (CalibrationLoaderProcess.HoldCurves())
         {
-            record = await InstallHeldAsync(monitor, displayKey, profileName, fileName, ramp, target, trialStamp, log, cancellationToken).ConfigureAwait(false);
+            record = await InstallHeldAsync(monitor, displayKey, profileName, fileName, ramp, hardware, target, trialStamp, log, cancellationToken).ConfigureAwait(false);
         }
 
-        if (record is not null)
+        if (record is { Hardware: true })
+        {
+            RemoveLoaderIfUnused(log);
+        }
+        else if (record is not null)
         {
             log.Add(CalibrationLoaderProcess.Start() ? "SoftCal's loader is running." : "SoftCal's loader did not start now; it starts at the next sign-in.");
         }
@@ -240,15 +280,22 @@ internal static class CalibrationInstaller
             }
         }
 
-        if (All().Count == 0)
+        RemoveLoaderIfUnused(log);
+        return log;
+    }
+
+    /// <summary>Takes SoftCal's loader out of the startup apps and stops it once no calibration needs it.</summary>
+    private static void RemoveLoaderIfUnused(List<string> log)
+    {
+        if (ForLoader().Count > 0 || (CalibrationLoaderProcess.StartupCommand is null && !CalibrationLoaderProcess.IsRunning))
         {
-            CalibrationLoaderProcess.RemoveFromStartup();
-            log.Add(CalibrationLoaderProcess.Stop(TimeSpan.FromSeconds(5))
-                ? "Removed SoftCal's loader from your startup apps and stopped it."
-                : "Removed SoftCal's loader from your startup apps; it stops by itself within seconds.");
+            return;
         }
 
-        return log;
+        CalibrationLoaderProcess.RemoveFromStartup();
+        log.Add(CalibrationLoaderProcess.Stop(TimeSpan.FromSeconds(5))
+            ? "Removed SoftCal's loader from your startup apps and stopped it."
+            : "Removed SoftCal's loader from your startup apps; it stops by itself within seconds.");
     }
 
     /// <summary>Whether the GPU holds the installed profile's curves now (largest difference in 16-bit units; up to 256
@@ -265,6 +312,11 @@ internal static class CalibrationInstaller
         var max = RampKeeper.Difference(new GdiGammaRampDevice(monitor.DeviceName).Read(), expected);
         var loaded = max <= RampKeeper.Tolerance;
         var fixes = new List<string>();
+        if (record.Hardware)
+        {
+            return CheckHardware(record, monitor, loaded, max);
+        }
+
         var lines = new List<string>
         {
             loaded
@@ -321,6 +373,36 @@ internal static class CalibrationInstaller
         return new CalibrationCheck(loaded, max, fixes, string.Join(" ", lines));
     }
 
+    /// <summary>A hardware calibration is on when Windows gives apps its profile and the graphics card's own curves are
+    /// linear (others would come on top of it). Windows does not say whether the driver really applies it.</summary>
+    private static CalibrationCheck CheckHardware(InstalledCalibration record, DisplayMonitor monitor, bool linear, int max)
+    {
+        var (used, apps) = AppsUse(record, monitor);
+        var fixes = new List<string>();
+        var lines = new List<string> { apps };
+        if (used == false)
+        {
+            fixes.Add("Make SoftCal's profile the one Windows gives apps for this display (your user only).");
+        }
+        else if (!SupportsHardware(monitor))
+        {
+            used = false;
+            lines.Add("This display's graphics driver no longer offers hardware calibration, so Windows does not apply it: Remove this calibration, then create it again without it.");
+        }
+        else
+        {
+            lines.Add("Windows applies its curves itself (hardware calibration); only Verify can tell whether the graphics card does it right.");
+        }
+
+        if (!linear)
+        {
+            lines.Add("Other curves are loaded in the graphics card on top of it.");
+            fixes.Add("Set the graphics card's curves to linear.");
+        }
+
+        return new CalibrationCheck(used != false && linear, max, fixes, string.Join(" ", lines));
+    }
+
     /// <summary>Fixes what <see cref="Check"/> found: the profile Windows gives apps (per user, no administrator),
     /// SoftCal's loader in the startup apps and running, Windows' loader back as it was for a calibration that had
     /// turned it on (administrator prompt), and the curves loaded now. The record keeps what was there before SoftCal,
@@ -355,6 +437,14 @@ internal static class CalibrationInstaller
                 {
                     log.Add($"Windows would not make {record.ProfileFile} the default again: {ex.Message}");
                 }
+            }
+
+            if (record.Hardware)
+            {
+                log.Add(new GdiGammaRampDevice(monitor.DeviceName).Write(GammaRamp.Identity())
+                    ? "Set the graphics card's curves to linear: Windows applies the calibration itself."
+                    : "The graphics driver refused the linear curves; sign out and in to reset them.");
+                return (record, log);
             }
 
             if (!record.UsesSoftCalLoader && NeedsWindowsLoaderBack(record))
@@ -409,6 +499,7 @@ internal static class CalibrationInstaller
         string? profileName,
         string fileName,
         GammaRamp ramp,
+        bool hardware,
         string target,
         string? trialStamp,
         List<string> log,
@@ -495,12 +586,20 @@ internal static class CalibrationInstaller
         var taskWas = earlier?.LoaderTaskWasEnabled ?? CalibrationLoader.IsTaskEnabled() ?? false;
 
         // Recorded as soon as Windows uses the profile: whatever fails after this, Remove can undo it.
-        var record = new InstalledCalibration(displayKey, profileName, fileName, monitor.DeviceName, previousDefault, switchWas, taskWas, DateTimeOffset.Now, target, trialStamp, perUserWas, UsesSoftCalLoader: true);
+        var record = new InstalledCalibration(displayKey, profileName, fileName, monitor.DeviceName, previousDefault, switchWas, taskWas, DateTimeOffset.Now, target, trialStamp, perUserWas, UsesSoftCalLoader: true, Hardware: hardware);
         Save(record);
 
         if (earlier is { UsesSoftCalLoader: false } && NeedsWindowsLoaderBack(earlier))
         {
             log.Add(await RestoreWindowsLoaderAsync(earlier, cancellationToken).ConfigureAwait(false));
+        }
+
+        if (hardware)
+        {
+            log.Add(new GdiGammaRampDevice(monitor.DeviceName).Write(ramp)
+                ? "Windows applies the curves itself from now on (hardware calibration), so the graphics card's own curves are linear."
+                : "The graphics driver refused the linear curves; sign out and in to reset them.");
+            return record;
         }
 
         CalibrationLoaderProcess.AddToStartup();
@@ -531,8 +630,9 @@ internal static class CalibrationInstaller
             : $"'Use Windows display calibration' was left as it is ({response.Message}).";
     }
 
-    /// <summary>Whether any record file is there, readable or not (the loader stops only when none is).</summary>
-    public static bool AnyRecordFiles() => Directory.Exists(RecordsFolder) && Directory.EnumerateFiles(RecordsFolder, "*.json").Any();
+    /// <summary>Whether a record file could not be read just now (being replaced, or damaged): the loader stops only when
+    /// it knows that none needs it.</summary>
+    public static bool AnyUnread() => Directory.Exists(RecordsFolder) && Directory.EnumerateFiles(RecordsFolder, "*.json").Count() != All().Count;
 
     /// <summary>Writes a record whole: the loader, which reads the records every few seconds, never sees half of one. A
     /// sharing violation (it is reading just then) is tried again.</summary>

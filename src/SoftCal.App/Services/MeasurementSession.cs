@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using SoftCal.Core.Advisor;
 using SoftCal.Core.Analysis;
 using SoftCal.Core.Calibration;
@@ -7,12 +9,14 @@ using SoftCal.Core.Color;
 using SoftCal.Core.Displays;
 using SoftCal.Core.Instruments;
 using SoftCal.Core.Measurement;
+using SoftCal.Icc;
 using SoftCal.Instruments.Phone;
 using SoftCal.Instruments.Simulated;
 using SoftCal.Instruments.Webcam;
 using SoftCal.Instruments.Webcam.Controls;
 using SoftCal.Remote;
 using SoftCal.Windows.AdvancedColor;
+using SoftCal.Windows.ColorManagement;
 using SoftCal.Windows.Ddc;
 using SoftCal.Windows.Displays;
 using SoftCal.Windows.Gamma;
@@ -34,13 +38,13 @@ namespace SoftCal.App.Services;
 /// view); null runs it without them.</param>
 /// <param name="Alerts">Where to say, at once and visibly, that a reading is taken again because something covered the
 /// measured patch (it also goes to the log).</param>
-/// <param name="Phone">The phone to measure with, connected in step 2 (its link stays open after the run); null measures
+/// <param name="Phone">The phone to measure with, connected in step 3 (its link stays open after the run); null measures
 /// with <paramref name="Camera"/>.</param>
 internal sealed record MeasurementRequest(
     DisplayMonitor? Monitor,
     WebcamDevice? Camera,
     bool Simulated,
-    bool AngleSensitivePanel,
+    PanelKind Panel,
     string? Profile = null,
     bool KeepCurves = false,
     DisplayMonitor? Reference = null,
@@ -49,6 +53,13 @@ internal sealed record MeasurementRequest(
     IProgress<string>? Alerts = null,
     PhoneClient? Phone = null)
 {
+    /// <summary>A TN panel: the report says what that does to its readings.</summary>
+    public bool AngleSensitivePanel => Panel == PanelKind.Tn;
+
+    /// <summary>An OLED screen dims itself when much of it is bright: every reading is taken with the same total light on
+    /// screen, and looking for a brightness that follows the picture would only find that.</summary>
+    public bool ConstantLight => Panel == PanelKind.Oled;
+
     /// <summary>The camera measured with, the same from run to run: a webcam's stable id, or the phone's make and model.</summary>
     public string? CameraId => Phone is { } phone
         ? string.Create(CultureInfo.InvariantCulture, $"phone:{phone.Phone.Manufacturer}:{phone.Phone.Model}")
@@ -133,7 +144,7 @@ internal static class MeasurementSession
                 if (before is null || scope.Simulator is not null)
                 {
                     scope.Progress.Report("Measuring the display as it is now (no calibration curves)…");
-                    before = await new QuickPlan(scope.Rig).RunAsync(scope.Progress, token).ConfigureAwait(false);
+                    before = await new QuickPlan(scope.Rig, Plan(request)).RunAsync(scope.Progress, token).ConfigureAwait(false);
                 }
 
                 var check = new QuickPlanOptions { ContentCheck = false, PatternCheck = false };
@@ -184,6 +195,8 @@ internal static class MeasurementSession
             cancellationToken);
     }
 
+    private static QuickPlanOptions Plan(MeasurementRequest request) => new() { ContentCheck = !request.ConstantLight };
+
     public static Task<MeasurementOutcome> RunAsync(MeasurementRequest request, IProgress<string> progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -193,7 +206,7 @@ internal static class MeasurementSession
             new SimulatedDisplayOptions { Gamma = new Vec3(2.35, 2.2, 2.1), CrushCode = 5 },
             async (scope, token) =>
             {
-                var measurement = await new QuickPlan(scope.Rig).RunAsync(scope.Progress, token).ConfigureAwait(false);
+                var measurement = await new QuickPlan(scope.Rig, Plan(request)).RunAsync(scope.Progress, token).ConfigureAwait(false);
                 return new MeasurementOutcome(measurement, DisplayAnalysis.Analyze(measurement, Context(request, scope)));
             },
             cancellationToken);
@@ -254,12 +267,17 @@ internal static class MeasurementSession
                 try
                 {
                     // Dynamic contrast, ECO or a light sensor would change every reading; ask about them only when seen.
-                    phases?.Report(new MeasurePhase("Checking whether the brightness follows the picture", 13));
-                    var content = await ContentCheck.RunAsync(scope.Rig, new QuickPlanOptions().Readings, token).ConfigureAwait(false);
-                    var detected = content.ChangesWithContent;
-                    scope.Progress.Report(string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"Brightness check: {(detected ? "the brightness changed with the picture" : "steady whatever is on screen")} (the same gray's light {content.FirstDifference:+0.0%;-0.0%} with a white surround than a black one, drifting {content.Drift:0.0%} as it settled; {ContentResponse.Limit:0%} or more is a change)."));
+                    // Not on an OLED screen, which always dims with the light on it.
+                    var detected = false;
+                    if (!request.ConstantLight)
+                    {
+                        phases?.Report(new MeasurePhase("Checking whether the brightness follows the picture", 13));
+                        var content = await ContentCheck.RunAsync(scope.Rig, new QuickPlanOptions().Readings, token).ConfigureAwait(false);
+                        detected = content.ChangesWithContent;
+                        scope.Progress.Report(string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Brightness check: {(detected ? "the brightness changed with the picture" : "steady whatever is on screen")} (the same gray's light {content.FirstDifference:+0.0%;-0.0%} with a white surround than a black one, drifting {content.Drift:0.0%} as it settled; {ContentResponse.Limit:0%} or more is a change)."));
+                    }
 
                     var advisor = new OsdAdvisor(setup.Profile, enhancementsOff: !detected, enhancementsDetected: detected);
                     var loop = new AdvisorLoop(new AdvisorProbe(scope.Rig), advisor, actuator, setup.Profile);
@@ -511,7 +529,7 @@ internal static class MeasurementSession
         var monitor = request.Monitor ?? throw new MeasurementStoppedException("Choose a display first.");
         if (request.Phone is null && request.Camera is null)
         {
-            throw new MeasurementStoppedException("No camera is selected: choose one in step 2.");
+            throw new MeasurementStoppedException("No camera is selected: choose one in step 3.");
         }
 
         var journal = AppSafety.Journal;
@@ -582,6 +600,7 @@ internal static class MeasurementSession
 
         AdvancedColorGuard? advancedColor = null;
         GammaRampGuard? gamma = null;
+        DefaultProfileGuard? hardware = null;
         try
         {
             if (DisplayConfigAdvancedColorDevice.For(monitor) is { } colorDevice
@@ -618,6 +637,29 @@ internal static class MeasurementSession
                 gamma.Apply(GammaRamp.Identity());
             }
 
+            // A hardware calibration ('MHC2') is not in those curves: Windows applies it while its profile is the default.
+            if (HardwareProfile(monitor) is { } hardwareProfile)
+            {
+                if (request.KeepCurves)
+                {
+                    progress.Report("Windows' hardware calibration stays on for this measurement.");
+                }
+                else if (WindowsDefaultProfileDevice.For(monitor) is { } profileDevice)
+                {
+                    progress.Report("Taking Windows' hardware calibration off for the measurement (put back afterwards)…");
+                    try
+                    {
+                        hardware = DefaultProfileGuard.TakeOff(profileDevice, hardwareProfile, journal);
+                    }
+                    catch (Exception ex) when (ex is ExternalException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+                    {
+                        throw new MeasurementStoppedException($"Windows would not take its hardware calibration ({hardwareProfile}) off this display, so the display cannot be measured without it: {ex.Message}");
+                    }
+
+                    await Task.Delay(TimeSpan.FromSeconds(2), stop.Token).ConfigureAwait(false);
+                }
+            }
+
             // Calibration curves for a trial go through the same journaled guard: the original ramp comes back when the
             // session ends, or from the guardian after a crash. Curves that cannot be read could not be put back, so they
             // are never replaced.
@@ -632,10 +674,17 @@ internal static class MeasurementSession
                 return gamma.Apply(new GammaRamp(curves.Ramp(0), curves.Ramp(1), curves.Ramp(2)));
             }
 
+            if (request.ConstantLight)
+            {
+                progress.Report("OLED screen: it dims itself when much of it is bright, so the gray around each patch keeps the total light the same for every reading. It is not checked for dynamic contrast.");
+            }
+
+            // Watched for anything covering the patch: a reading taken meanwhile is taken again.
+            var patches = new PatchWindowOptions { WatchForCover = true, ConstantLight = request.ConstantLight };
             var reference = request.ReferenceName is null ? null : request.Reference;
             return request.Phone is { } phone
-                ? await MeasureWithPhoneAsync(monitor, phone, reference, request.Screens, progress, request.Alerts, LoadCurves, work, stop.Token).ConfigureAwait(false)
-                : await MeasureWithCameraAsync(monitor, request.Camera!, reference, request.Screens, journal, progress, request.Alerts, LoadCurves, work, stop.Token).ConfigureAwait(false);
+                ? await MeasureWithPhoneAsync(monitor, phone, patches, reference, request.Screens, progress, request.Alerts, LoadCurves, work, stop.Token).ConfigureAwait(false)
+                : await MeasureWithCameraAsync(monitor, request.Camera!, patches, reference, request.Screens, journal, progress, request.Alerts, LoadCurves, work, stop.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stopReason is not null)
         {
@@ -645,13 +694,34 @@ internal static class MeasurementSession
         {
             // Each on its own: one that fails must not keep the other from being put back; what could not be is said.
             PutBack(progress, request.Alerts, "The graphics card's calibration curve", () => gamma?.Restore() ?? true);
+            PutBack(progress, request.Alerts, "Windows' hardware calibration", () => hardware is null || hardware.Restore().Outcome == RestoreOutcome.Restored);
             PutBack(progress, request.Alerts, "HDR / Auto Color Management", () => advancedColor is null || advancedColor.Restore().Outcome == RestoreOutcome.Restored);
+        }
+    }
+
+    /// <summary>The display's default profile (the current user's) when it holds a hardware calibration; null otherwise.</summary>
+    private static string? HardwareProfile(DisplayMonitor monitor)
+    {
+        if (DisplayTarget.Of(monitor) is not { } display || DisplayProfileAssociation.GetDefault(display) is not { } name)
+        {
+            return null;
+        }
+
+        try
+        {
+            return IccReader.Read(File.ReadAllBytes(Path.Combine(ColorProfileStore.ColorDirectory(), name))).Hardware is null ? null : name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or IccFormatException or ArgumentException or Win32Exception)
+        {
+            // Not a profile SoftCal can read: a measurement does not depend on it.
+            return null;
         }
     }
 
     private static async Task<T> MeasureWithCameraAsync<T>(
         DisplayMonitor monitor,
         WebcamDevice camera,
+        PatchWindowOptions patches,
         DisplayMonitor? reference,
         IScreenHost? screens,
         StateJournal journal,
@@ -697,8 +767,7 @@ internal static class MeasurementSession
         {
             CameraControlsRestorer.Journal(journal, camera, webcam.Snapshot);
 
-            // Watched for anything covering the patch: a reading taken meanwhile is taken again.
-            using var window = D3DPatchWindow.Open(monitor.DeviceName, new PatchWindowOptions { WatchForCover = true });
+            using var window = D3DPatchWindow.Open(monitor.DeviceName, patches);
             screens?.RunCoversScreen();
 
             // Focus 50 gave the least residual pattern ripple at 8–10 cm on both monitors (M1 report).
@@ -776,13 +845,14 @@ internal static class MeasurementSession
     }
 
     /// <summary>
-    /// A measurement with a phone running SoftCal Camera, over the link connected in step 2. Its camera's settings live
+    /// A measurement with a phone running SoftCal Camera, over the link connected in step 3. Its camera's settings live
     /// on the phone, which puts them back in automatic when told to at the end, and by itself whenever the link drops:
     /// there is nothing to journal on this PC. The link stays open for the next run.
     /// </summary>
     private static async Task<T> MeasureWithPhoneAsync<T>(
         DisplayMonitor monitor,
         PhoneClient link,
+        PatchWindowOptions patches,
         DisplayMonitor? reference,
         IScreenHost? screens,
         IProgress<string> progress,
@@ -793,7 +863,7 @@ internal static class MeasurementSession
     {
         if (!link.IsConnected)
         {
-            throw new MeasurementStoppedException("The phone is no longer connected: connect it again in step 2.");
+            throw new MeasurementStoppedException("The phone is no longer connected: connect it again in step 3.");
         }
 
         var phone = new PhoneInstrument(link);
@@ -820,8 +890,7 @@ internal static class MeasurementSession
                 CultureInfo.InvariantCulture,
                 $"Measuring with {phone.Info.Model} ({phone.Info.Firmware}) over the network; its clock maps to this PC's within {(link.Clock.Uncertainty ?? 0) * 1000:0.#} ms."));
 
-            // Watched for anything covering the patch: a reading taken meanwhile is taken again.
-            using var window = D3DPatchWindow.Open(monitor.DeviceName, new PatchWindowOptions { WatchForCover = true });
+            using var window = D3DPatchWindow.Open(monitor.DeviceName, patches);
             screens?.RunCoversScreen();
             progress.Report("Locking the phone's white balance, exposure, sensitivity and focus…");
             try
@@ -912,7 +981,7 @@ internal static class MeasurementSession
         var at = 100 / focus.Actual!.Value;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"The phone's camera kept its focus on the screen (about {at:0} cm away) instead of the farthest, so the screen's fine patterns stay sharp and every reading of them would clip. Hold the phone closer than it can focus: shorten its tube to about {PhoneTubeCentimetres(link.Capabilities):0} cm, place it again in step 2, then measure again.");
+            $"The phone's camera kept its focus on the screen (about {at:0} cm away) instead of the farthest, so the screen's fine patterns stay sharp and every reading of them would clip. Hold the phone closer than it can focus: shorten its tube to about {PhoneTubeCentimetres(link.Capabilities):0} cm, place it again in step 3, then measure again.");
     }
 
     /// <summary>

@@ -66,6 +66,19 @@ internal sealed record MonitorSettings
     }
 }
 
+/// <summary>The kind of panel the monitor has, as the user says: it decides how a measurement treats it.</summary>
+internal enum PanelKind
+{
+    /// <summary>IPS or VA, or the user is not sure.</summary>
+    Other,
+
+    /// <summary>Its picture changes with the angle it is seen from.</summary>
+    Tn,
+
+    /// <summary>Its pixels make their own light, and it dims them when much of the screen is bright.</summary>
+    Oled,
+}
+
 /// <summary>The calibration made for a profile: SoftCal's copy of its profile file (in the profiles folder), what it
 /// aims for, when it was made and its run's file stamp. Loading the profile installs it.</summary>
 internal sealed record ProfileCalibration(string File, string Target, DateTimeOffset CreatedAt, string? TrialStamp = null);
@@ -77,9 +90,9 @@ internal sealed record MonitorProfile(string Name, MonitorSettings Settings, Pro
 /// <summary>
 /// The profiles of each monitor (by DisplayKey; "simulated" for the simulator) and which one is in use. A monitor
 /// always has at least one; the first is "Default". Besides the profiles, the monitor's own state: its settings now
-/// ("current": what step 1 shows beside the profile chosen, read, typed or loaded), and whether its panel is TN. File:
+/// ("current": what the monitor page shows, read, typed or loaded), and the kind of panel it has. File:
 /// <c>monitors/&lt;key&gt;.json</c> = { "active": name, "profiles": [ { "name", "settings", "calibration" } ],
-/// "tnPanel", "current" }. Files from before profiles, which kept the settings per picture mode ({ "lastMode", "modes" })
+/// "panel", "current" } ("tnPanel" in older files). Files from before profiles, which kept the settings per picture mode ({ "lastMode", "modes" })
 /// or as one object, are read as profiles named after their modes (an unnamed mode is "Default"), the last mode used
 /// being the active one; the next save writes them in the new form.
 /// </summary>
@@ -141,10 +154,20 @@ internal sealed class MonitorProfileStore(string directory)
         Write(key, document with { Active = profile, Current = settings });
     }
 
-    /// <summary>Whether the monitor's panel is TN, as the user said (null: never said).</summary>
-    public bool? IsTnPanel(string key) => Read(key).TnPanel;
+    /// <summary>The kind of panel the monitor has, as the user said (<see cref="PanelKind.Other"/>: not sure, or never
+    /// said).</summary>
+    public PanelKind Panel(string key)
+    {
+        var document = Read(key);
+        return Enum.TryParse<PanelKind>(document.Panel, ignoreCase: true, out var panel) ? panel : document.TnPanel == true ? PanelKind.Tn : PanelKind.Other;
+    }
 
-    public void SetTnPanel(string key, bool tn) => Write(key, Read(key) with { TnPanel = tn });
+    public void SetPanel(string key, PanelKind panel) => Write(key, Read(key) with { Panel = panel.ToString().ToLowerInvariant(), TnPanel = null });
+
+    /// <summary>Everything kept for <paramref name="key"/> replaced by a monitor with <paramref name="current"/> settings
+    /// and one empty profile (the simulator, each time it is entered).</summary>
+    public void StartAgain(string key, MonitorSettings current) =>
+        Write(key, new Document(null, [new MonitorProfile(DefaultName, new MonitorSettings())], Current: current));
 
     /// <summary>When this monitor's profiles were last saved; null when they never were.</summary>
     public DateTime? LastSaved(string? key)
@@ -365,7 +388,7 @@ internal sealed class MonitorProfileStore(string directory)
             profiles.Add(new MonitorProfile(DefaultName, new MonitorSettings()));
         }
 
-        return new Document(document?.Active, profiles, document?.TnPanel, document?.Current);
+        return new Document(document?.Active, profiles, document?.TnPanel, document?.Current, document?.Panel);
     }
 
     /// <summary>The settings kept per picture mode, before profiles: each mode becomes a profile of its name ("Default"
@@ -401,7 +424,7 @@ internal sealed class MonitorProfileStore(string directory)
     private string PathFor(string key) =>
         Path.Combine(directory, string.Concat(key.Select(c => char.IsAsciiLetterOrDigit(c) || c == '-' ? c : '_')) + ".json");
 
-    private sealed record Document(string? Active, List<MonitorProfile> Profiles, bool? TnPanel = null, MonitorSettings? Current = null);
+    private sealed record Document(string? Active, List<MonitorProfile> Profiles, bool? TnPanel = null, MonitorSettings? Current = null, string? Panel = null);
 
     /// <summary>The file before profiles: the settings per picture mode, and the last mode used.</summary>
     private sealed record ModeFile(string? LastMode, Dictionary<string, MonitorSettings?>? Modes);

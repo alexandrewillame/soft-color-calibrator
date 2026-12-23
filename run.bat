@@ -1,10 +1,11 @@
 @echo off
-rem Starts the last Release build of Soft Color Calibrator (run build.bat first).
+rem Starts the last build of Soft Color Calibrator (made by build.bat).
 setlocal
 cd /d "%~dp0"
-set "APP=src\SoftCal.App\bin\Release\net10.0-windows10.0.22621.0\SoftColorCalibrator.exe"
+set "APP=dist\Soft Color Calibrator\SoftColorCalibrator.exe"
 if not exist "%APP%" (
   echo The app is not built yet: run build.bat first.
+  pause
   exit /b 1
 )
 start "" "%APP%"

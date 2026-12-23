@@ -6,6 +6,7 @@
     <Project Path="src/SoftCal.Instruments.Phone/SoftCal.Instruments.Phone.csproj" />
     <Project Path="src/SoftCal.Instruments.Simulated/SoftCal.Instruments.Simulated.csproj" />
     <Project Path="src/SoftCal.Instruments.Webcam/SoftCal.Instruments.Webcam.csproj" />
+    <Project Path="src/SoftCal.Languages/SoftCal.Languages.csproj" />
     <Project Path="src/SoftCal.Remote/SoftCal.Remote.csproj" />
     <Project Path="src/SoftCal.Windows/SoftCal.Windows.csproj" />
   </Folder>

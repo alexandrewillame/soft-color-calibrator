@@ -47,6 +47,9 @@ public sealed record IccProfile(
     VideoCardGamma? Vcgt,
     DateTime CreatedUtc)
 {
+    /// <summary>Windows 11's hardware calibration, in place of 'vcgt'; null = none.</summary>
+    public HardwareCalibration? Hardware { get; init; }
+
     /// <summary>
     /// A display profile from the display's primaries and white (e.g. its EDID), its tone curves as measured with the
     /// calibration curves applied, and those calibration curves.

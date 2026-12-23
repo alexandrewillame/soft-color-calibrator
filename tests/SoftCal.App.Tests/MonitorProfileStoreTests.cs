@@ -135,15 +135,42 @@ public sealed class MonitorProfileStoreTests : IDisposable
     }
 
     [Fact]
-    public void Whether_the_panel_is_TN_belongs_to_the_monitor_whatever_the_profile()
+    public void The_kind_of_panel_belongs_to_the_monitor_whatever_the_profile()
     {
-        Store.IsTnPanel(Key).Should().BeNull("never said");
+        Store.Panel(Key).Should().Be(PanelKind.Other, "never said");
 
-        Store.SetTnPanel(Key, true);
+        Store.SetPanel(Key, PanelKind.Oled);
         Store.Create(Key, "Night", new MonitorSettings { Brightness = 15 });
         Store.SaveSettings(Key, "Default", new MonitorSettings { Brightness = 50 });
 
-        Store.IsTnPanel(Key).Should().BeTrue("profile changes keep it");
+        Store.Panel(Key).Should().Be(PanelKind.Oled, "profile changes keep it");
+    }
+
+    [Fact]
+    public void A_TN_panel_said_in_an_older_version_is_still_TN()
+    {
+        Write("""{ "active": "Default", "profiles": [ { "name": "Default", "settings": {} } ], "tnPanel": true }""");
+
+        Store.Panel(Key).Should().Be(PanelKind.Tn);
+        Store.SetPanel(Key, PanelKind.Other);
+        Store.Panel(Key).Should().Be(PanelKind.Other, "the new answer replaces the old one");
+    }
+
+    /// <summary>The page that stopped at "Type the brightness…" with every button greyed out.</summary>
+    [Fact]
+    public void The_simulator_starts_with_everything_the_monitor_page_needs_whatever_was_left_there()
+    {
+        Store.Create(Key, "Night", new MonitorSettings { Brightness = 15 });
+
+        Store.StartAgain(Key, MainWindow.PretendMonitor);
+
+        Store.List(Key).Should().ContainSingle();
+        var now = Store.Current(Key);
+        now.Should().Be(MainWindow.PretendMonitor);
+        now.Brightness.Should().NotBeNull();
+        now.Contrast.Should().NotBeNull();
+        ProfileComparison.Gains(now).Should().NotBeNull("the white match has gains to set");
+        AdvisorSetup.From(now).Profile.Controls.Should().HaveCount(2);
     }
 
     [Fact]

@@ -147,4 +147,12 @@ public sealed class OsStateTests
         awake.Dispose();
         awake.IsActive.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData("VX2770 SERIES", "HDMI", "VX2770 SERIES")]
+    [InlineData("", "Internal", "Built-in display")]
+    [InlineData(null, "DisplayPort (embedded)", "Built-in display")]
+    [InlineData("", "HDMI", null)]
+    public void An_unnamed_laptop_screen_is_the_built_in_display(string? friendly, string output, string? expected) =>
+        SoftCal.Windows.Displays.DisplayEnumerator.NameOf(friendly, output).Should().Be(expected);
 }

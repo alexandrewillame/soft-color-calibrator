@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using SoftCal.Core.Analysis;
 using SoftCal.Core.Color;
 using SoftCal.Core.Measurement;
+using SoftCal.Instruments.Simulated.Tests;
 using Xunit;
 
 namespace SoftCal.Core.Tests.Analysis;
@@ -75,6 +76,7 @@ public sealed class ConsistencyTests
         var measurement = Measurement(196.6, 176.1, 179.3, 178.7, Same(196.6), Same(196.6 * 0.71));
 
         var report = DisplayAnalysis.Analyze(measurement, new ReportContext("BenQ", null, "test"));
+        ShownTexts.ShouldBeTranslated([.. report.Findings.SelectMany(f => new[] { f.Topic, f.Message })]);
 
         report.Channels.Confidence.Should().Be(Confidence.High);
         report.Channels.MidGrayTint.Should().BeNull();
@@ -105,6 +107,7 @@ public sealed class ConsistencyTests
         var measurement = Measurement(196.6, 186, 186, 186, new Vec3(197.0, 197.0, 193.0), Same(196.6 * 0.71), error: 2);
 
         var report = DisplayAnalysis.Analyze(measurement, new ReportContext("noisy", null, "test"));
+        ShownTexts.ShouldBeTranslated([.. report.Findings.SelectMany(f => new[] { f.Topic, f.Message })]);
 
         report.Channels.Confidence.Should().Be(Confidence.Low);
         report.Channels.MidGrayTint.Should().BeNull();

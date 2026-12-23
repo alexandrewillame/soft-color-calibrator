@@ -44,7 +44,7 @@ public static class DisplayEnumerator
                 IsPrimary = primary,
                 DpiX = (int)dpiX,
                 DpiY = (int)dpiY,
-                FriendlyName = path?.FriendlyName,
+                FriendlyName = NameOf(path?.FriendlyName, path?.OutputTechnology),
                 MonitorDevicePath = path?.DevicePath,
                 OutputTechnology = path?.OutputTechnology,
                 RefreshRateHz = path?.RefreshRate,
@@ -58,6 +58,15 @@ public static class DisplayEnumerator
 
         return monitors;
     }
+
+    /// <summary>The name shown for a laptop's own screen, whose EDID usually has none.</summary>
+    public const string BuiltIn = "Built-in display";
+
+    /// <summary>The monitor's own name; <see cref="BuiltIn"/> for an unnamed laptop screen; null for any other unnamed one
+    /// (its device name is then shown).</summary>
+    internal static string? NameOf(string? friendlyName, string? outputTechnology) =>
+        !string.IsNullOrWhiteSpace(friendlyName) ? friendlyName
+        : outputTechnology is InternalOutput or EmbeddedOutput ? BuiltIn : null;
 
     /// <summary>Finds a monitor by its 1-based number, GDI name (\\.\DISPLAY2 or DISPLAY2) or a substring of its name.</summary>
     public static DisplayMonitor Find(IReadOnlyList<DisplayMonitor> monitors, string selector)
@@ -201,14 +210,17 @@ public static class DisplayEnumerator
             : null;
     }
 
+    private const string InternalOutput = "Internal";
+    private const string EmbeddedOutput = "DisplayPort (embedded)";
+
     private static string OutputTechnologyName(DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY technology) => technology switch
     {
         DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HDMI => "HDMI",
         DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EXTERNAL => "DisplayPort",
-        DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED => "DisplayPort (embedded)",
+        DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED => EmbeddedOutput,
         DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DVI => "DVI",
         DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HD15 => "VGA",
-        DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL => "Internal",
+        DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL => InternalOutput,
         DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EXTERNAL => "UDI",
         DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_MIRACAST => "Miracast",
         _ => technology.ToString(),

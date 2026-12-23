@@ -48,7 +48,7 @@ internal sealed record AdvisorSetup(MonitorControlProfile Profile, Dictionary<Os
         }
         else
         {
-            skipped.Add("Gamma: no gamma setting entered, so the presets are not compared. If the menu has one (e.g. Gamma 1–5), tick 'Gamma setting' under 'More settings' in step 1 and list them.");
+            skipped.Add("Gamma: no gamma setting entered, so the presets are not compared. If the menu has one (e.g. Gamma 1–5), tick 'Gamma setting' under 'More settings' in step 2 and list them.");
         }
 
         if (!string.IsNullOrWhiteSpace(settings.BlackBoostName) && settings.BlackBoost is { } boost)
@@ -58,7 +58,7 @@ internal sealed record AdvisorSetup(MonitorControlProfile Profile, Dictionary<Os
         }
         else
         {
-            skipped.Add("Shadow boost: none entered. If the menu has one (e.g. Black eQualizer), give its name, value and highest value under 'More settings' in step 1.");
+            skipped.Add("Shadow boost: none entered. If the menu has one (e.g. Black eQualizer), give its name, value and highest value under 'More settings' in step 2.");
         }
 
         var (red, green, blue) = settings.Gains();

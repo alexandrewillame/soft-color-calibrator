@@ -21,15 +21,18 @@
 
 <main class="doc">
   <h1>Privacy policy</h1>
-  <p class="date">Soft Color Calibrator (Windows) and SoftCal Camera (Android, iPhone and iPad) · Effective 3 November 2026</p>
+  <p class="date">Soft Color Calibrator (Windows) and SoftCal Camera (Android, iPhone and iPad) · Effective 23 December 2026</p>
 
   <p>Soft Color Calibrator and its companion app for Android, iPhone and iPad, SoftCal Camera, are free, open-source apps made by
     <strong>Alexandre Willame</strong> (“I” below). This policy explains what the apps do with your data. The short
-    version: they do not send me, or anyone else, anything.</p>
+    version: they never send me anything, and only the Android app contacts anyone else: Google, to show an ad.</p>
 
   <div class="summary">
     <ul>
-      <li>No account, no ads, no analytics, no tracking, no third-party code that collects data.</li>
+      <li>No account and no analytics of mine in any of the apps.</li>
+      <li>SoftCal Camera for <strong>Android</strong> shows an ad banner from Google AdMob, which
+        collects data to do so (see <a href="#ads">Ads</a>). The Windows, iPhone and iPad apps have no ads and no
+        third-party code that collects data.</li>
       <li>I run no servers and never receive any data from the apps.</li>
       <li>SoftCal Camera sends its camera measurements only to Soft Color Calibrator on <em>your own PC</em>, over your
         local network, while you use them together.</li>
@@ -53,8 +56,26 @@
     <tr><td>Numbers: the average color and brightness of the measured area of each camera frame, and when the frame was taken</td><td>While measuring, about 30 times a second</td><td>The measurement itself</td></tr>
     <tr><td>The phone's maker and model, the app's version, and its camera's capabilities (for example its exposure range)</td><td>When the PC connects</td><td>To show which phone is connected, check that both apps speak the same version, and set the camera up</td></tr>
   </table>
-  <p>None of this goes to the internet, to me, or to any third party. When the connection ends, the phone puts its
+  <p>None of this goes to the internet, to me, to Google's ads or to any other third party. When the connection ends, the phone puts its
     camera back to automatic and forgets the session.</p>
+
+  <h3 id="ads">Ads (Android only)</h3>
+  <p>SoftCal Camera for Android shows one ad banner at the bottom of its screen (the APKs on GitHub up to 0.1.2 have
+    none). The ads come from Google AdMob, whose code is part of the
+    app. To choose, show and measure ads and to prevent fraud, it sends Google:</p>
+  <ul>
+    <li>your phone's IP address, which can give its approximate location;</li>
+    <li>identifiers such as the Android advertising ID and the app set ID;</li>
+    <li>how you interact with the app and the ads (for example that the app was opened, or an ad seen or tapped);</li>
+    <li>diagnostic information about how the app and the ads code perform, such as crash logs.</li>
+  </ul>
+  <p>The app gives Google nothing from the camera, your measurements or your PC. Google explains what it does with this
+    data in <a href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites or
+    apps that use our services</a> and its <a href="https://policies.google.com/privacy">privacy policy</a>.</p>
+  <p><strong>Your choices:</strong> where the law requires it (for example in the European Economic Area, the United
+    Kingdom and Switzerland), the app asks for your consent before it loads any ad, and “Ad privacy choices” at the
+    bottom of the app lets you change your answer. On any phone, Android's settings (Privacy › Ads) let you delete or
+    reset the advertising ID.</p>
 
   <h3>Being found on your network</h3>
   <p>While it is open, the app announces itself on your local network under your phone's model name (the way printers
@@ -73,7 +94,8 @@
   <table>
     <tr><th>Permission</th><th>Used for</th></tr>
     <tr><td>Camera</td><td>Measuring your screen (asked the first time you open the app)</td></tr>
-    <tr><td>Internet, network state, Wi-Fi state, Wi-Fi multicast</td><td>Talking to your PC on the local network and letting it find the phone. The app makes no internet connections.</td></tr>
+    <tr><td>Internet, network state, Wi-Fi state, Wi-Fi multicast</td><td>Talking to your PC on the local network and letting it find the phone. Google's ads code uses the internet connection to load ads.</td></tr>
+    <tr><td>Advertising ID and Android's ad services (added by Google's ads code)</td><td>Showing and measuring ads</td></tr>
     <tr><td>Prevent the phone from sleeping (wake lock)</td><td>Keeping Wi-Fi responsive while measuring</td></tr>
   </table>
   <p>On iPhone and iPad:</p>
@@ -86,8 +108,7 @@
     says the same.</p>
   <p>On Android, until a PC has connected once, the app offers to send the download link of Soft Color Calibrator for
     Windows to your PC. “Email me the link” opens a new email in your own mail app, and “Share…” opens Android's share
-    menu. You choose the address or the app and send it yourself: SoftCal Camera never sees your address and sends
-    nothing.</p>
+    menu. You choose the address or the app and send it yourself: SoftCal Camera never sees your address.</p>
   <p>The app has two links, which open in your browser only when you tap them: “Privacy policy” opens this page, and the
     address of the project on GitHub (shown while no PC is connected) opens the page where Soft Color Calibrator for
     Windows is downloaded. The app itself sends nothing to either site.</p>
@@ -106,16 +127,18 @@
   </ul>
 
   <h2>Children</h2>
-  <p>The apps are not directed at children, and they collect no personal information from anyone.</p>
+  <p>The apps are not directed at children.</p>
 
   <h2>Keeping and deleting your data</h2>
-  <p>I hold no data about you, so there is nothing to request or delete on my side. Everything stays on your devices,
-    under your control: uninstall SoftCal Camera to remove it from your phone; on your PC, remove any installed
+  <p>I hold no data about you, so there is nothing to request or delete on my side. What Google collects through the ads
+    in the Android app is kept under Google's own policy, linked above. Everything else stays on your devices, under your
+    control: uninstall SoftCal Camera to remove it from your phone; on your PC, remove any installed
     calibration from within the app, delete its folder, and delete <code>%LOCALAPPDATA%\SoftColorCalibrator</code>.</p>
 
   <h2>Check it yourself</h2>
-  <p>Both apps are open source: everything described here can be verified in the
-    <a href="https://github.com/alexandrewillame/soft-color-calibrator">source code</a>.</p>
+  <p>The apps are open source: what they do can be verified in the
+    <a href="https://github.com/alexandrewillame/soft-color-calibrator">source code</a>. Google's ads code in the Android
+    app is Google's own and is not open source.</p>
 
   <h2>Changes</h2>
   <p>If this policy changes, the new version will be posted on this page with a new effective date, and the release

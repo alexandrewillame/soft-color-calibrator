@@ -14,8 +14,8 @@ exactly as with a webcam.
 2. **Open it** on the phone, on the same Wi-Fi as the PC, and allow the camera (and on iOS, the local network). It
    shows a 6-digit code. SoftCal not on the PC yet? On Android, **Email me the link** prepares an email with the
    download link: send it to yourself and open it on the PC. **Share…** sends the same link another way.
-3. **In SoftCal, step 2:** choose **Phone**, pick the phone from the list, type the code, click **Connect**.
-4. **Place the phone:** tape a short black paper tube around the main back camera (step 2 gives the length for your
+3. **In SoftCal, step 3:** choose **Phone**, pick the phone from the list, type the code, click **Connect**.
+4. **Place the phone:** tape a short black paper tube around the main back camera (step 3 gives the length for your
    phone, 3–5 cm), rest it flat against the screen and prop the phone up so the camera looks straight at the screen.
 5. **Keep SoftCal Camera open and in front** until the end, and keep the room light as it is. Phones lend the camera
    only to the app on screen; on iOS, leaving the app ends the link (reconnect with the new code).
@@ -61,14 +61,17 @@ mostly matters on phones whose curve changes with what the camera sees.
 
 ## Building the phone app
 
+The Android app shows an ad banner (Google AdMob). Debug builds, and any build with
+`-p:SoftCalTestAds=true`, use Google's test ads: never test with the real ones, AdMob suspends accounts for it.
+
 **Android** (`src/SoftCal.Phone`, .NET for Android): needs `dotnet workload install android`, Microsoft's OpenJDK 17 in
 `%USERPROFILE%\Android\openjdk` and the Android SDK (platform 36) in `%USERPROFILE%\Android\Sdk` (other paths:
-`-p:JavaSdkDirectory=…` and `-p:AndroidSdkDirectory=…`). Then run `build-phone.bat`: it leaves `SoftCalCamera.apk`
-(to install) and `SoftCalCamera.aab` (for Google Play) in the repository folder. The signing key is made on the first
+`-p:JavaSdkDirectory=…` and `-p:AndroidSdkDirectory=…`). Then run `build.bat android`: it leaves
+`SoftCalCamera-<version>.apk` (to install) and `SoftCalCamera-<version>.aab` (for Google Play) in `dist`. The signing key is made on the first
 build and kept in `%USERPROFILE%\Android`: **back it up**, or later builds will not install over the current one.
 
 **iOS** (`src/SoftCal.Phone.iOS`, .NET for iOS) builds only on a Mac: `bash build-ios.sh check` (simulator build),
 `ipa` (signed app) or `upload` (to App Store Connect). Without a Mac, `.github/workflows/ios.yml` does the same on
 GitHub's Macs; its comments list the secrets it needs.
 
-Both apps share the protocol code (`src/SoftCal.Remote`) with the PC, and take their version from `Directory.Build.props`.
+Both apps share the protocol code (`src/SoftCal.Remote`) and the translations (`src/SoftCal.Languages`) with the PC, and take their version from `Directory.Build.props`.

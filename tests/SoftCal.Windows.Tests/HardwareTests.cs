@@ -45,6 +45,9 @@ public sealed class HardwareTests
             var caps = DisplayColorCapabilities.Of(target!.Value);
             TestContext.Current.SendDiagnosticMessage($"{monitor.DeviceName} {monitor.FriendlyName}: loads vcgt {caps.LoadsVcgt?.ToString() ?? "unknown"}, MHC2 {caps.HardwareCalibration?.ToString() ?? "unknown"}");
             caps.LoadsVcgt.Should().NotBeNull();
+            var light = DisplayLuminance.Of(monitor.DeviceName);
+            TestContext.Current.SendDiagnosticMessage($"  light {light.MinNits:0.###} to {light.PeakNits:0} cd/m²");
+            light.PeakNits.Should().BeGreaterThan(light.MinNits);
         }
     }
 

@@ -3,7 +3,7 @@ using SoftCal.Core.Advisor;
 
 namespace SoftCal.App.Services;
 
-/// <summary>A setting a profile holds, as step 1 lists them.</summary>
+/// <summary>A setting a profile holds, as step 2 lists them.</summary>
 internal enum ProfileSetting
 {
     Brightness,
@@ -18,7 +18,7 @@ internal enum ProfileSetting
 /// The monitor's settings beside a profile's. A set of settings sets only what it has a value for (a profile saved
 /// before a value was known leaves that one as it is). Red, Green and Blue count only in the User mode, the one where
 /// they mean something and the only one in which loading a profile writes them. The color temperature counts by kind
-/// (User, a preset), as step 1 shows it; "not sure" sets nothing.
+/// (User, a preset), as step 2 shows it; "not sure" sets nothing.
 /// </summary>
 internal static class ProfileComparison
 {
@@ -102,9 +102,9 @@ internal static class ProfileComparison
     /// <summary>"Brightness: 31 → 28", one line for each setting putting <paramref name="to"/> on <paramref name="from"/>
     /// changes: what Save or Load is about to do.</summary>
     public static IReadOnlyList<string> Describe(MonitorSettings from, MonitorSettings to) =>
-        [.. Changes(from, to).Select(s => $"{Title(s, to.BlackBoostName ?? from.BlackBoostName)}: {Text(s, from)} → {Text(s, to)}")];
+        [.. Changes(from, to).Select(s => $"{Tr(Title(s, to.BlackBoostName ?? from.BlackBoostName))}: {Tr(Text(s, from))} {Arrow} {Tr(Text(s, to))}")];
 
-    /// <summary>A setting's value as step 1 shows it ("31", "User", "84 · 78 · 85"); "—" when it is not set (Red, Green
+    /// <summary>A setting's value as step 2 shows it ("31", "User", "84 · 78 · 85"); "—" when it is not set (Red, Green
     /// and Blue outside the User mode).</summary>
     public static string Text(ProfileSetting setting, MonitorSettings settings)
     {
@@ -117,13 +117,13 @@ internal static class ProfileComparison
             ProfileSetting.ColorTemperature => string.IsNullOrWhiteSpace(settings.ColorPreset)
                 ? "—"
                 : string.Equals(settings.ColorPreset.Trim(), "Preset", StringComparison.OrdinalIgnoreCase) ? "A preset" : settings.ColorPreset.Trim(),
-            ProfileSetting.Gains => Gains(settings) is { } g ? string.Create(CultureInfo.CurrentCulture, $"{g.Red} · {g.Green} · {g.Blue}") : "—",
+            ProfileSetting.Gains => Gains(settings) is { } g ? Directed(string.Create(CultureInfo.CurrentCulture, $"{g.Red} · {g.Green} · {g.Blue}")) : "—",
             ProfileSetting.Gamma => Gamma(settings) ?? "—",
             _ => Number(Boost(settings)),
         };
     }
 
-    /// <summary>The setting's row title in step 1; the shadow boost by its name in the menu.</summary>
+    /// <summary>The setting's row title in step 2; the shadow boost by its name in the menu.</summary>
     public static string Title(ProfileSetting setting, string? boostName = null) => setting switch
     {
         ProfileSetting.Brightness => "Brightness",
@@ -145,7 +145,7 @@ internal static class ProfileComparison
         _ => string.IsNullOrWhiteSpace(boostName) ? "shadow boost" : boostName.Trim(),
     };
 
-    /// <summary>The color temperature by the kinds step 1 tells apart: User, or a preset (any); null for not known.</summary>
+    /// <summary>The color temperature by the kinds step 2 tells apart: User, or a preset (any); null for not known.</summary>
     public static ColorPresetKind? Kind(MonitorSettings settings) => SettingsResult.KindOf(settings.ColorPreset) switch
     {
         ColorPresetKind.User => ColorPresetKind.User,

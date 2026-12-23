@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The language to show, one of SoftCal.Languages: Android picks the file (values, values-de…) that fits the
+       phone's languages best. A language added to SoftCal gets its own file here, and a line in xml/languages.xml. -->
+  <string name="language">en</string>
+</resources>

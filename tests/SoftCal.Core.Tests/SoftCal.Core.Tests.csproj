@@ -12,6 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\SoftCal.Instruments.Simulated.Tests\ShownTexts.cs" Link="ShownTexts.cs" />
+    <ProjectReference Include="..\..\src\SoftCal.Languages\SoftCal.Languages.csproj" />
     <ProjectReference Include="..\..\src\SoftCal.Core\SoftCal.Core.csproj" />
   </ItemGroup>
 

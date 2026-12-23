@@ -21,12 +21,14 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SoftCal.App.Tests" />
+    <Using Include="SoftCal.Languages.Texts" Static="true" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\SoftCal.Core\SoftCal.Core.csproj" />
     <ProjectReference Include="..\SoftCal.Windows\SoftCal.Windows.csproj" />
     <ProjectReference Include="..\SoftCal.Icc\SoftCal.Icc.csproj" />
+    <ProjectReference Include="..\SoftCal.Languages\SoftCal.Languages.csproj" />
     <ProjectReference Include="..\SoftCal.Instruments.Webcam\SoftCal.Instruments.Webcam.csproj" />
     <ProjectReference Include="..\SoftCal.Instruments.Phone\SoftCal.Instruments.Phone.csproj" />
     <ProjectReference Include="..\SoftCal.Instruments.Simulated\SoftCal.Instruments.Simulated.csproj" />

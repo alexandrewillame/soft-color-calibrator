@@ -8,6 +8,7 @@ using Android.Text.Style;
 using Android.Util;
 using Android.Views;
 using Android.Widget;
+using SoftCal.Languages;
 using SoftCal.Remote;
 
 namespace SoftCal.Phone;
@@ -69,6 +70,9 @@ public sealed class MainActivity : Activity
     private TextView _address = null!;
     private TextView _frames = null!;
     private TextView _problem = null!;
+    private TextView _adChoices = null!;
+    private FrameLayout _adSlot = null!;
+    private AdBanner? _ads;
     private PhoneServerStatus? _shown;
     private bool _measuring;
     private bool _started;
@@ -77,6 +81,7 @@ public sealed class MainActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Texts.Use(Resources?.GetString(Resource.String.language) ?? "en");
         Window!.AddFlags(WindowManagerFlags.KeepScreenOn);
         SetContentView(BuildLayout());
         _ui = new Handler(Looper.MainLooper!);
@@ -108,8 +113,21 @@ public sealed class MainActivity : Activity
         }
     }
 
+    protected override void OnPause()
+    {
+        _ads?.Pause();
+        base.OnPause();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        _ads?.Resume();
+    }
+
     protected override void OnDestroy()
     {
+        _ads?.Close();
         _serving.Cancel();
         _advertiser?.Unregister();
         _server?.Dispose();
@@ -163,6 +181,7 @@ public sealed class MainActivity : Activity
             Show(new PhoneServerStatus(PhoneServerState.Waiting, server.Code, null, null));
             ShowCameraState(camera);
             Refresh();
+            StartAds();
         }
 #pragma warning disable CA1031 // Shown on the screen: there is nothing else this app can do.
         catch (Exception ex)
@@ -170,6 +189,23 @@ public sealed class MainActivity : Activity
         {
             ShowProblem("SoftCal Camera could not start: " + ex.Message);
         }
+    }
+
+    /// <summary>After everything else, so it delays nothing; an ad that cannot start never stops the app.</summary>
+    private void StartAds()
+    {
+#pragma warning disable CA1031 // The app works without ads, whatever is wrong with them on this phone.
+        try
+        {
+            var ads = _ads = new AdBanner(this, _adSlot);
+            ads.ConsentChanged += (_, _) => _adChoices.Visibility = ads.ChoicesNeeded ? ViewStates.Visible : ViewStates.Gone;
+            ads.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("SoftCal", "No ads: " + ex.Message);
+        }
+#pragma warning restore CA1031
     }
 
     /// <summary>The preview's surface takes the camera's preview size; once it has it, the camera draws on it.</summary>
@@ -210,8 +246,8 @@ public sealed class MainActivity : Activity
 
         var addresses = _network.LocalAddresses();
         _address.Text = addresses.Count == 0
-            ? "Not on Wi-Fi: connect the phone to the same network as the PC."
-            : string.Create(CultureInfo.InvariantCulture, $"This phone: {string.Join(", ", addresses)}  ·  port {server.Port}");
+            ? Tr("Not on Wi-Fi: connect the phone to the same network as the PC.")
+            : Tr(string.Create(CultureInfo.InvariantCulture, $"This phone: {string.Join(", ", addresses)}  ·  port {server.Port}"));
         _address.SetTextColor(addresses.Count == 0 ? Warn : Dim);
 
         var now = (Frames: _camera?.FramesSeen ?? 0, Statistics: server.FramesSent, Pictures: server.PicturesSent, At: SystemClock.ElapsedRealtime());
@@ -234,9 +270,9 @@ public sealed class MainActivity : Activity
         if (_camera is { } camera)
         {
             var flowing = camera.IsOpen && frames >= 0.5;
-            _frames.Text = !camera.IsOpen ? "Camera: off (it starts when SoftCal needs it)"
+            _frames.Text = Tr(!camera.IsOpen ? "Camera: off (it starts when SoftCal needs it)"
                 : flowing ? string.Create(CultureInfo.InvariantCulture, $"Camera: on, {frames:0} frames a second")
-                : "Camera: no frames";
+                : "Camera: no frames");
             _frames.SetTextColor(!camera.IsOpen || flowing ? Dim : Warn);
         }
 
@@ -263,26 +299,26 @@ public sealed class MainActivity : Activity
             text = "Connected: sending nothing right now.";
         }
 
-        _sending.Text = text;
+        _sending.Text = Tr(text);
         _sending.SetTextColor(statistics >= 0.5 || pictures >= 0.2 ? Good : Dim);
     }
 
     private void Show(PhoneServerStatus status)
     {
         _shown = status;
-        _code.Text = Spaced(status.Code);
+        _code.Text = Directed(Spaced(status.Code));
         if (status.State == PhoneServerState.Connected)
         {
-            _status.Text = _measuring ? "Measuring: keep the phone still." : $"Connected to {status.Peer}";
+            _status.Text = _measuring ? Tr("Measuring: keep the phone still.") : TrFormat("Connected to {0}", status.Peer);
             _status.SetTextColor(Good);
-            _hint.Text = "Place the phone as SoftCal shows: its back camera, in its black tube, against the outlined area.";
+            _hint.Text = Tr("Place the phone as SoftCal shows: its back camera, in its black tube, against the outlined area.");
         }
         else
         {
             SetMeasuring(false);
-            _status.Text = "Waiting for SoftCal on the PC…";
+            _status.Text = Tr("Waiting for SoftCal on the PC…");
             _status.SetTextColor(Bright);
-            _hint.Text = "In SoftCal on the PC, choose Phone in the camera step, then type this code.";
+            _hint.Text = Tr("In SoftCal on the PC, choose Phone in the camera step, then type this code.");
         }
 
         // Where to get SoftCal, while no PC is connected. The offer to send its link goes for good once a PC has connected.
@@ -297,7 +333,7 @@ public sealed class MainActivity : Activity
         _getSoftCal.Visibility = connected ? ViewStates.Gone : ViewStates.Visible;
 
         // What just happened (SoftCal disconnected, a new code after wrong ones), under the state.
-        _note.Text = status.Message ?? string.Empty;
+        _note.Text = Tr(status.Message);
         _note.Visibility = status.Message is null ? ViewStates.Gone : ViewStates.Visible;
     }
 
@@ -326,7 +362,7 @@ public sealed class MainActivity : Activity
 
     private void ShowProblem(string? line)
     {
-        _problem.Text = line ?? string.Empty;
+        _problem.Text = Tr(line);
         _problem.Visibility = line is null ? ViewStates.Gone : ViewStates.Visible;
     }
 
@@ -348,7 +384,7 @@ public sealed class MainActivity : Activity
     private void EmailLink()
     {
         var mail = new Intent(Intent.ActionSendto, Android.Net.Uri.Parse(
-            $"mailto:?subject={Uri.EscapeDataString(LinkSubject)}&body={Uri.EscapeDataString(LinkText)}"));
+            $"mailto:?subject={Uri.EscapeDataString(Tr(LinkSubject))}&body={Uri.EscapeDataString(Tr(LinkText))}"));
         try
         {
             StartActivity(mail);
@@ -365,9 +401,9 @@ public sealed class MainActivity : Activity
     {
         var send = new Intent(Intent.ActionSend);
         send.SetType("text/plain");
-        send.PutExtra(Intent.ExtraSubject, LinkSubject);
-        send.PutExtra(Intent.ExtraText, LinkText);
-        StartActivity(Intent.CreateChooser(send, "Send the link to your PC"));
+        send.PutExtra(Intent.ExtraSubject, Tr(LinkSubject));
+        send.PutExtra(Intent.ExtraText, Tr(LinkText));
+        StartActivity(Intent.CreateChooser(send, Tr("Send the link to your PC")));
     }
 
     private const string LinkSubject = "Install SoftCal on your Windows PC";
@@ -400,7 +436,7 @@ public sealed class MainActivity : Activity
 
     private Button PushButton(string text, Color color, Action click)
     {
-        var button = new Button(this) { Text = text, Background = Rounded(color), StateListAnimator = null };
+        var button = new Button(this) { Text = Tr(text), Background = Rounded(color), StateListAnimator = null };
         button.SetAllCaps(false);
         button.SetTextSize(ComplexUnitType.Sp, 15);
         button.SetTextColor(Color.White);
@@ -429,7 +465,7 @@ public sealed class MainActivity : Activity
         title.AddView(Label("SoftCal Camera", 18, Dim), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         var privacy = Label("Privacy policy", 14, Dim);
         privacy.PaintFlags |= PaintFlags.UnderlineText;
-        privacy.SetPadding(Dp(12), Dp(10), 0, Dp(10));
+        privacy.SetPaddingRelative(Dp(12), Dp(10), 0, Dp(10));
         privacy.Click += (_, _) => Open(PrivacyPolicyUrl);
         title.AddView(privacy);
         page.AddView(title);
@@ -466,9 +502,11 @@ public sealed class MainActivity : Activity
         var cardPlace = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(12) };
         page.AddView(_sendLink, cardPlace);
         var address = ProjectUrl["https://".Length..];
-        var line = new SpannableString($"Get SoftCal for Windows, free: {address}");
-        line.SetSpan(new UnderlineSpan(), line.Length() - address.Length, line.Length(), SpanTypes.ExclusiveExclusive);
-        line.SetSpan(new ForegroundColorSpan(Bright), line.Length() - address.Length, line.Length(), SpanTypes.ExclusiveExclusive);
+        var offer = TrFormat("Get SoftCal for Windows, free: {0}", address);
+        var link = offer.IndexOf(address, StringComparison.Ordinal);
+        var line = new SpannableString(offer);
+        line.SetSpan(new UnderlineSpan(), link, link + address.Length, SpanTypes.ExclusiveExclusive);
+        line.SetSpan(new ForegroundColorSpan(Bright), link, link + address.Length, SpanTypes.ExclusiveExclusive);
         _getSoftCal = Label(string.Empty, 15, Dim);
         _getSoftCal.TextFormatted = line;
         _getSoftCal.SetPadding(0, Dp(6), 0, 0);
@@ -490,6 +528,14 @@ public sealed class MainActivity : Activity
         _problem.Visibility = ViewStates.Gone;
         page.AddView(_problem);
 
+        // Only where the law asks for it, once Google has said so.
+        _adChoices = Label("Ad privacy choices", 14, Dim);
+        _adChoices.PaintFlags |= PaintFlags.UnderlineText;
+        _adChoices.SetPadding(0, Dp(10), 0, Dp(10));
+        _adChoices.Visibility = ViewStates.Gone;
+        _adChoices.Click += (_, _) => _ads?.ShowChoices();
+        page.AddView(_adChoices);
+
         // Edge to edge (Android 15 and later): the system bars' room is kept free around the page.
         var root = new FrameLayout(this);
         root.SetBackgroundColor(Background);
@@ -498,13 +544,20 @@ public sealed class MainActivity : Activity
         // On a small phone, or with large text, the page is taller than the screen.
         var scroll = new ScrollView(this) { FillViewport = true };
         scroll.AddView(page);
-        root.AddView(scroll);
+
+        // The ad stays below the page, never over it.
+        var column = new LinearLayout(this) { Orientation = Android.Widget.Orientation.Vertical };
+        column.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
+        _adSlot = new FrameLayout(this);
+        column.AddView(_adSlot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(8) });
+        root.AddView(column);
         return root;
     }
 
     private TextView Label(string text, float sp, Color color)
     {
-        var label = new TextView(this) { Text = text };
+        // At the side the language starts from, also for a text without a word of that language (the code, the app's name).
+        var label = new TextView(this) { Text = Tr(text), TextAlignment = Android.Views.TextAlignment.ViewStart };
         label.SetTextSize(ComplexUnitType.Sp, sp);
         label.SetTextColor(color);
         return label;
@@ -550,8 +603,8 @@ public sealed class MainActivity : Activity
             base.OnDraw(canvas);
             if (camera() is { IsOpen: false })
             {
-                canvas.DrawText("Camera off", Width / 2f, (Height / 2f) - _off.TextSize, _off);
-                canvas.DrawText("it starts when SoftCal needs it", Width / 2f, (Height / 2f) + (_off.TextSize * 0.6f), _off);
+                canvas.DrawText(Tr("Camera off"), Width / 2f, (Height / 2f) - _off.TextSize, _off);
+                canvas.DrawText(Tr("it starts when SoftCal needs it"), Width / 2f, (Height / 2f) + (_off.TextSize * 0.6f), _off);
                 return;
             }
 
@@ -570,7 +623,7 @@ public sealed class MainActivity : Activity
             var bottom = (float)((region.CenterY + (region.Height / 2)) * h);
             _line.SetStyle(Paint.Style.Stroke);
             canvas.DrawRect(left, top, right, bottom, _line);
-            canvas.DrawText("measured", left, Math.Max(_text.TextSize, top - (_text.TextSize / 3)), _text);
+            canvas.DrawText(Tr("measured"), left, Math.Max(_text.TextSize, top - (_text.TextSize / 3)), _text);
         }
     }
 

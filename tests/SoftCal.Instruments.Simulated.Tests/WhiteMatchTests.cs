@@ -62,7 +62,8 @@ public sealed class WhiteMatchTests(ITestOutputHelper output)
         var user = new SimulatedUser(display, direct);
         IWhiteMatchStage stage = cameraMoves ? new SimulatedWhiteStage(rig, sim) : new StuckCamera(rig, sim);
         var log = new Log(output);
-        var result = await new WhiteMatcher(rig, stage, user, options).RunAsync("BenQ", "the reference", Benq6500, 100, log, log, Token);
+        var result = await new WhiteMatcher(rig, stage, user, options).RunAsync("BenQ", "the reference screen", Benq6500, 100, log, log, Token);
+        ShownTexts.ShouldBeTranslated(result.Note);
         output.WriteLine($"Result: matched {result.Matched}, finished {result.Finished}, {result.PresetBefore} → {result.PresetAfter}, {result.GainsBefore} → {result.GainsAfter}; {result.Steps?.Count ?? 0} readings; virtual time {sim.Now:0} s.");
         return (result, user);
     }
@@ -191,7 +192,7 @@ public sealed class WhiteMatchTests(ITestOutputHelper output)
 
         result.Finished.Should().BeFalse();
         result.Before.Should().BeNull();
-        result.Note.Should().Be("The camera did not read the white of the reference.");
+        result.Note.Should().Be("The camera did not read the white of the reference screen.");
         user.Moves.Should().Be(2);
         display.Osd.UserColorMode.Should().BeFalse("nothing was asked of the monitor");
     }
@@ -214,12 +215,14 @@ public sealed class WhiteMatchTests(ITestOutputHelper output)
 
         public Task<bool> MoveCameraAsync(Advice advice, CancellationToken cancellationToken)
         {
+            ShownTexts.ShouldBeTranslated(advice.Topic, advice.Message);
             Moves++;
             return Task.FromResult(true);
         }
 
         public Task<RgbGains?> SwitchToUserModeAsync(Advice advice, CancellationToken cancellationToken)
         {
+            ShownTexts.ShouldBeTranslated(advice.Topic, advice.Message);
             Switches++;
             display.Osd.UserColorMode = true;
             (display.Osd.RedGain, display.Osd.GreenGain, display.Osd.BlueGain) = (100, 100, 100);
@@ -228,6 +231,7 @@ public sealed class WhiteMatchTests(ITestOutputHelper output)
 
         public Task<RgbGains?> SetGainsAsync(RgbGains gains, Advice advice, CancellationToken cancellationToken)
         {
+            ShownTexts.ShouldBeTranslated(advice.Topic, advice.Message);
             GainChanges++;
             _gainsSet.Add(gains);
             (display.Osd.RedGain, display.Osd.GreenGain, display.Osd.BlueGain) = (gains.Red, gains.Green, gains.Blue);
@@ -254,6 +258,10 @@ public sealed class WhiteMatchTests(ITestOutputHelper output)
     {
         public void Report(string value) => output.WriteLine(value);
 
-        public void Report(Advice value) => output.WriteLine($"  [{value.Kind} · {value.Topic}] {value.Message}");
+        public void Report(Advice value)
+        {
+            output.WriteLine($"  [{value.Kind} · {value.Topic}] {value.Message}");
+            ShownTexts.ShouldBeTranslated(value.Topic, value.Message);
+        }
     }
 }

@@ -14,6 +14,7 @@ public partial class ProfileNameDialog : Window
     private ProfileNameDialog(IReadOnlyList<string> taken, string? except)
     {
         InitializeComponent();
+        WindowTexts.Translate(this);
         _taken = taken;
         _except = except;
         Loaded += (_, _) =>
@@ -29,8 +30,8 @@ public partial class ProfileNameDialog : Window
     /// <summary>A new profile's name (null: cancelled); it starts from the current monitor settings.</summary>
     public static string? AskNew(Window owner, IReadOnlyList<string> taken, string suggested)
     {
-        var dialog = new ProfileNameDialog(taken, null) { Owner = owner, Title = "New profile" };
-        dialog.Explanation.Text = "It starts from the current monitor settings.";
+        var dialog = new ProfileNameDialog(taken, null) { Owner = owner, Title = Tr("New profile") };
+        dialog.Explanation.Text = Tr("It starts from the current monitor settings.");
         dialog.NameBox.Text = suggested;
         return dialog.ShowDialog() == true ? dialog.ProfileName : null;
     }
@@ -38,11 +39,11 @@ public partial class ProfileNameDialog : Window
     /// <summary>A new name for profile <paramref name="current"/> (null: cancelled).</summary>
     public static string? AskRename(Window owner, IReadOnlyList<string> taken, string current)
     {
-        var dialog = new ProfileNameDialog(taken, current) { Owner = owner, Title = "Rename profile" };
-        dialog.Heading.Text = "Rename profile";
-        dialog.Explanation.Text = "Earlier measurements keep the old name.";
+        var dialog = new ProfileNameDialog(taken, current) { Owner = owner, Title = Tr("Rename profile") };
+        dialog.Heading.Text = Tr("Rename profile");
+        dialog.Explanation.Text = Tr("Earlier measurements keep the old name.");
         dialog.NameBox.Text = current;
-        dialog.OkButton.Content = "Rename";
+        dialog.OkButton.Content = Tr("Rename");
         return dialog.ShowDialog() == true ? dialog.ProfileName : null;
     }
 
@@ -51,7 +52,7 @@ public partial class ProfileNameDialog : Window
     private void NameBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         var problem = Check();
-        Problem.Text = NameBox.Text.Trim().Length == 0 ? string.Empty : problem ?? string.Empty;
+        Problem.Text = NameBox.Text.Trim().Length == 0 ? string.Empty : Tr(problem);
         OkButton.IsEnabled = problem is null;
     }
 
@@ -59,7 +60,7 @@ public partial class ProfileNameDialog : Window
     {
         if (Check() is { } problem)
         {
-            Problem.Text = problem;
+            Problem.Text = Tr(problem);
             return;
         }
 

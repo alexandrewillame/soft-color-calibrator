@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\SoftCal.Languages\SoftCal.Languages.csproj" />
     <ProjectReference Include="..\..\src\SoftCal.Instruments.Simulated\SoftCal.Instruments.Simulated.csproj" />
     <ProjectReference Include="..\..\src\SoftCal.Icc\SoftCal.Icc.csproj" />
   </ItemGroup>

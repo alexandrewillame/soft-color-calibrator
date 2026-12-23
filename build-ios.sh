@@ -3,7 +3,7 @@
 # GitHub Actions run it on one of its Macs (.github/workflows/ios.yml; no Mac of your own needed).
 #
 #   bash build-ios.sh check    a simulator build: checks that everything compiles (no signing)
-#   bash build-ios.sh ipa      the signed app for the App Store: artifacts/release/<version>/app-store/SoftCalCamera-<version>.ipa
+#   bash build-ios.sh ipa      the signed app for the App Store: dist/SoftCalCamera-<version>.ipa
 #   bash build-ios.sh upload   the same, then uploaded to App Store Connect (TestFlight)
 #
 # Needs the .NET SDK of global.json; the iOS workload and the Xcode it asks for are found or installed here.
@@ -122,8 +122,8 @@ fi
 
 echo
 echo "=== App for the App Store"
-OUT="artifacts/release/$VERSION/app-store"
-rm -rf "$OUT" src/SoftCal.Phone.iOS/bin/Release
+OUT="dist"
+rm -rf "$OUT"/SoftCalCamera-*.ipa src/SoftCal.Phone.iOS/bin/Release
 mkdir -p "$OUT"
 dotnet publish "$PROJECT" -c Release -r ios-arm64 -nologo "-p:CodesignKey=$IDENTITY" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} ${EXTRA[@]+"${EXTRA[@]}"}
 IPA="$(find src/SoftCal.Phone.iOS/bin/Release -name '*.ipa' | head -1 || true)"

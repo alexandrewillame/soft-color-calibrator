@@ -45,7 +45,9 @@ public sealed class QuickPlanTests
         LoopbackOptions? loopback = null)
     {
         var (measurement, model) = await MeasureRawAsync(new SimulatedDisplay(display), camera, loopback);
-        return DisplayAnalysis.Analyze(measurement, new ReportContext("simulated", null, model));
+        var report = DisplayAnalysis.Analyze(measurement, new ReportContext("simulated", null, model));
+        ShownTexts.ShouldBeTranslated([.. report.Findings.SelectMany(f => new[] { f.Topic, f.Message, f.Level.ToString() })]);
+        return report;
     }
 
     private static double TruthHalfCode(double gamma) => 255 * Math.Pow(0.5, 1 / gamma);
@@ -309,6 +311,7 @@ public sealed class QuickPlanTests
         var again = await MeasureAsync(new SimulatedDisplayOptions { Gamma = new Vec3(2.2, 2.2, 2.2) }, new SimulatedCameraOptions { Seed = 7 });
         static ComparisonVerdict Gamma(IReadOnlyList<ComparisonRow> rows) => rows.Single(r => r.Quantity.StartsWith("Effective gamma", StringComparison.Ordinal)).Verdict;
 
+        ShownTexts.ShouldBeTranslated([.. ReportComparison.Compare(steep, right).SelectMany(r => new[] { r.Quantity, r.Before, r.After }).Where(t => t.Any(char.IsLetter))]);
         Gamma(ReportComparison.Compare(steep, right)).Should().Be(ComparisonVerdict.Better);
         Gamma(ReportComparison.Compare(right, steep)).Should().Be(ComparisonVerdict.Worse);
         ReportComparison.Compare(right, again).Where(r => r.Verdict != ComparisonVerdict.Info).Should().OnlyContain(r => r.Verdict == ComparisonVerdict.Same);

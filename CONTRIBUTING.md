@@ -17,7 +17,7 @@ dotnet build SoftColorCalibrator.slnx
 dotnet test
 ```
 
-`run.bat` starts the app (Release); `build-run.bat` builds it first. **Advanced › Simulator** runs everything with a
+`build.bat` builds the apps into `dist` (`build.bat windows`: the Windows app only); `run.bat` starts the Windows one. **Advanced › Simulator** runs everything with a
 pretend monitor and camera: nothing on the PC changes, and no camera is needed.
 
 Tests that use real hardware skip themselves unless asked for:
@@ -30,7 +30,7 @@ Tests that use real hardware skip themselves unless asked for:
 
 Only those: `dotnet test -- --filter-trait "Category=Hardware"`.
 
-The phone apps are built apart: `build-phone.bat` for Android, `build-ios.sh` (on a Mac, or GitHub's Macs through
+The phone apps are not in the solution: `build.bat android` builds the Android one, `build-ios.sh` (on a Mac, or GitHub's Macs through
 `.github/workflows/ios.yml`) for iPhone and iPad. [docs/phone-link.md](docs/phone-link.md) explains both.
 
 `tools/SoftCal.FeasibilityHarness` is a command-line tool for testing the camera, displays and safety journal by hand:
@@ -48,6 +48,21 @@ The phone apps are built apart: `build-phone.bat` for Android, `build-ios.sh` (o
 - **Comments say why**, in plain sentences.
 - Tests use xUnit v3 and AwesomeAssertions; the simulator (`SoftCal.Instruments.Simulated`) stands in for a display
   and a camera.
+
+## Translations
+
+The PC and phone apps share one file per language: `src/SoftCal.Languages/Languages/<code>.json`, with the English text
+on the left and its translation on the right.
+
+- **To correct one**, change the text on the right. Keep the places (`{0}`, `{1}`): SoftCal puts values there, and they
+  can move within the sentence. Corrections from native speakers are very welcome.
+- **To add a language**, copy a file, translate it, and add the language to the list in `src/SoftCal.Languages/Texts.cs`
+  and to the phone apps: `Resources/values-<code>/language.xml` and `Resources/xml/languages.xml` (Android),
+  `Info.plist` (iOS).
+- **New text in the code** is written in English and shown with `Tr("…")`, or `TrFormat("… {0}", value)`; text in XAML is
+  translated by itself. `dotnet test` lists every text that lacks a translation.
+
+The measurement log and saved reports stay in English, so that a problem report can be read by everyone.
 
 ## Project page and privacy policy
 

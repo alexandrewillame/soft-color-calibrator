@@ -38,6 +38,13 @@ public sealed record SimulatedRigOptions
 
     public double DynamicContrastSeconds { get; init; } = 1.0;
 
+    /// <summary>0 = a steady screen. Otherwise the screen dims itself as an OLED one does when much of it is bright: its
+    /// light is scaled by 1 − k × the screen's average light (0–1).</summary>
+    public double SelfDimming { get; init; }
+
+    /// <summary>The gray around each patch keeps the screen's total light the same (<see cref="SoftCal.Core.Measurement.ConstantLight"/>).</summary>
+    public bool ConstantLight { get; init; }
+
     /// <summary>0 = a still camera. Otherwise the camera "moves" every this many seconds: the light it sees jumps by up
     /// to ± <see cref="ShakeAmount"/> (relative), as a hand-held camera tilting on a TN panel would see.</summary>
     public double ShakeEverySeconds { get; init; }
@@ -206,6 +213,13 @@ public sealed class SimulatedRig : IMeasurementInstrument, IPatchPresenter
                 light *= 1 + (Options.DynamicContrast * (_averageLevel - 0.25));
             }
 
+            if (Options.SelfDimming != 0 && visible is not null)
+            {
+                var share = visible.Layout is { } own ? Math.Min(1, own.Size * own.Size * 9 / 16) : DefaultShare;
+                var surround = visible.Layout?.Surround ?? (Options.ConstantLight ? ConstantLight.Surround(visible, share) : DeviceRgb.Black);
+                light *= 1 - (Options.SelfDimming * ConstantLight.ScreenLight(visible, share, surround));
+            }
+
             if (Options.ShakeEverySeconds > 0)
             {
                 // A hashed pose number, not new Random(pose): nearby seeds give nearly equal first values.
@@ -265,6 +279,9 @@ public sealed class SimulatedRig : IMeasurementInstrument, IPatchPresenter
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
+    /// <summary>What a patch without a layout of its own covers: a square of 60 % of the height on 16:9.</summary>
+    private const double DefaultShare = 0.6 * 0.6 * 9 / 16;
+
     /// <summary>The whole screen's average drive level (0–1): the patch over its share of the screen (a square of 60 %
     /// of the height on 16:9, unless its layout fills the screen) and the surround over the rest.</summary>
     private static double AverageLevel(PatchSpec? patch)
@@ -277,7 +294,7 @@ public sealed class SimulatedRig : IMeasurementInstrument, IPatchPresenter
             _ => 0,
         };
         var layout = patch?.Layout;
-        var share = layout is null ? 0.6 * 0.6 * 9 / 16 : Math.Min(1, layout.Size * layout.Size * 9 / 16);
+        var share = layout is null ? DefaultShare : Math.Min(1, layout.Size * layout.Size * 9 / 16);
         var surround = layout is null ? 0 : Level(layout.Surround);
         return (patchLevel * share) + (surround * (1 - share));
     }

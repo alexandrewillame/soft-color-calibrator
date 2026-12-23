@@ -1,6 +1,7 @@
 using System.IO;
 using SoftCal.Instruments.Webcam.Controls;
 using SoftCal.Windows.AdvancedColor;
+using SoftCal.Windows.ColorManagement;
 using SoftCal.Windows.Ddc;
 using SoftCal.Windows.Gamma;
 using SoftCal.Windows.Safety;
@@ -18,6 +19,7 @@ internal static class AppSafety
         new CameraControlsRestorer(),
         new AdvancedColorRestorer(),
         new DdcValueRestorer(),
+        new DefaultProfileRestorer(),
     ];
 
     public static string GuardianLog => Path.Combine(Journal.DirectoryPath, "guardian.log");
@@ -86,13 +88,40 @@ internal static class AppPaths
         }
     }
 
-    /// <summary>Writes an error with its full stack trace to logs\error-…txt and returns the file path.</summary>
-    public static string WriteErrorLog(Exception exception)
+    /// <summary>Writes an error with its full stack trace to logs\error-…txt, or to another folder when that one cannot be
+    /// written, and returns the file's path. It runs while something has already gone wrong, so it never fails itself:
+    /// when no folder can be written, it says so in place of the path.</summary>
+    public static string WriteErrorLog(Exception exception) =>
+        WriteErrorLog(
+            exception,
+            [
+                Logs,
+                Path.Combine(Path.GetTempPath(), "SoftColorCalibrator"),
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            ]) ?? Tr("no file (none could be written)");
+
+    /// <summary>Writes it to the first of <paramref name="folders"/> that takes it; null when none does.</summary>
+    internal static string? WriteErrorLog(Exception exception, IReadOnlyList<string> folders)
     {
-        ArgumentNullException.ThrowIfNull(exception);
-        Directory.CreateDirectory(Logs);
-        var path = Path.Combine(Logs, $"error-{DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)}.txt");
-        File.WriteAllText(path, exception.ToString());
-        return path;
+        var name = $"error-{DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)}.txt";
+        foreach (var folder in folders)
+        {
+#pragma warning disable CA1031 // Whatever is wrong with this folder, the next one may work.
+            try
+            {
+                Directory.CreateDirectory(folder);
+                var path = Path.Combine(folder, folder == Logs ? name : "SoftCal-" + name);
+                File.WriteAllText(path, exception.ToString());
+                return path;
+            }
+            catch (Exception)
+            {
+                // The next folder.
+            }
+#pragma warning restore CA1031
+        }
+
+        return null;
     }
 }

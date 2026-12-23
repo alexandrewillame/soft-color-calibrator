@@ -5,7 +5,7 @@ using SoftCal.Windows.Safety;
 
 namespace SoftCal.App;
 
-/// <summary>Step 1's Test button: shows the user, on the monitor itself, whether SoftCal can change its settings over
+/// <summary>Step 2's Test button: shows the user, on the monitor itself, whether SoftCal can change its settings over
 /// DDC/CI, before any measurement depends on it.</summary>
 public partial class MainWindow
 {
@@ -21,7 +21,7 @@ public partial class MainWindow
         _applying = new CancellationTokenSource();
         TestDdcButton.IsEnabled = false;
         ReadDdcButton.IsEnabled = false;
-        DdcStatus.Text = "Watch the monitor: its brightness changes for 2 seconds…";
+        DdcStatus.Text = Tr("Watch the monitor: its brightness changes for 2 seconds…");
         UpdateNavigation();
         var channels = DdcCiChannel.Open(monitor);
         try
@@ -38,8 +38,8 @@ public partial class MainWindow
             var result = await DdcTest.RunAsync(channels[0], AppSafety.Journal, DdcTestHold, _applying.Token);
             var seen = result.Outcome == DdcTestOutcome.Changed && MessageBox.Show(
                 this,
-                $"Did the monitor get {(result.Darker ? "darker" : "brighter")} for 2 seconds, then go back?",
-                "Test DDC/CI",
+                Tr(result.Darker ? "Did the monitor get darker for 2 seconds, then go back?" : "Did the monitor get brighter for 2 seconds, then go back?"),
+                Tr("Test DDC/CI"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question,
                 MessageBoxResult.Yes) == MessageBoxResult.Yes;
@@ -49,7 +49,7 @@ public partial class MainWindow
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            DdcStatus.Text = "Test failed.";
+            DdcStatus.Text = Tr("Test failed.");
             _profileNote = ("The DDC/CI test stopped: " + ex.Message, true);
         }
         finally
@@ -71,7 +71,7 @@ public partial class MainWindow
     private void Say(DdcTestOutcome outcome, bool seen)
     {
         const string ByHand = "SoftCal still works: it tells you each value to set in the monitor's menu.";
-        (DdcStatus.Text, _profileNote) = outcome switch
+        (var status, _profileNote) = outcome switch
         {
             DdcTestOutcome.Changed when seen => ("DDC/CI works.", ("DDC/CI works: SoftCal can set this monitor's settings itself.", false)),
             DdcTestOutcome.Changed => (
@@ -90,5 +90,6 @@ public partial class MainWindow
                 "DDC/CI: not put back.",
                 ("SoftCal could not put the brightness back: set it in the monitor's menu. SoftCal tries again when it closes.", true)),
         };
+        DdcStatus.Text = Tr(status);
     }
 }

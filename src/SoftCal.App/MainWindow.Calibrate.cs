@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Windows;
 using SoftCal.App.Services;
 using SoftCal.Core.Analysis;
@@ -36,6 +37,9 @@ public partial class MainWindow
     private string? _calibrationFolder;
     private string? _calibrationStamp;
 
+    /// <summary>The log in English, as saved (<c>CalibrateLog</c> shows it in the user's language).</summary>
+    private readonly StringBuilder _calibrationLog = new();
+
     /// <summary>The latest full report's measurement (Advanced) and what it measured.</summary>
     internal sealed record LastMeasurement(DisplayMeasurement Measurement, MeasurementRequest Request, DateTime At);
 
@@ -70,7 +74,7 @@ public partial class MainWindow
     private string? InstallKey => Simulated ? null : SelectedDisplayKey ?? SelectedMonitor?.DeviceName;
 
     private MeasurementRequest CalibrationRequest() =>
-        new(SelectedMonitor, MeasuringWebcam, Simulated, TnPanelCheck.IsChecked == true, CurrentProfileName, Phone: MeasuringPhone);
+        new(SelectedMonitor, MeasuringWebcam, Simulated, SelectedPanel, CurrentProfileName, Phone: MeasuringPhone);
 
     /// <summary>The display, simulator or not, and profile chosen now, as a calibration is made for them.</summary>
     private string CalibrationIdentity => $"{(Simulated ? "simulated" : InstallKey ?? "?")}|{CurrentProfileName}";
@@ -84,7 +88,7 @@ public partial class MainWindow
         UpdateCalibrationButtons();
     }
 
-    /// <summary>Creating or verifying measures, so the camera must have been placed in step 2 (this screen can be
+    /// <summary>Creating or verifying measures, so the camera must have been placed in step 3 (this screen can be
     /// opened before that, when only Check and Remove make sense).</summary>
     private bool CameraPlaced => Simulated || (HasCamera && CameraReadyCheck.IsChecked == true);
 
@@ -97,13 +101,13 @@ public partial class MainWindow
         }
 
         var reusable = Reusable(CalibrationRequest());
-        CalibrationBaseText.Text = Simulated
+        CalibrationBaseText.Text = Tr(Simulated
             ? "Simulator: a demo display; nothing on this PC changes."
             : !CameraPlaced
-                ? "Place the camera (step 2) to create or verify. Check and Remove work without it."
+                ? "Place the camera (step 3) to create or verify. Check and Remove work without it."
             : reusable is { } last
                 ? string.Create(CultureInfo.CurrentCulture, $"Starts from the report measured at {last.At:HH:mm}.")
-                : "Measures the display first (about 2 minutes).";
+                : "Measures the display first (about 2 minutes).");
         RemeasureCheck.Visibility = reusable is null ? Visibility.Collapsed : Visibility.Visible;
         RefreshInstalled();
     }
@@ -157,9 +161,10 @@ public partial class MainWindow
         _calibration = null;
         _calibrationFor = null;
         ShowCalibrationRows(null);
-        CalibrationBeforeColumn.Header = "Now (no curves)";
-        CalibrationAfterColumn.Header = "With the curves";
+        CalibrationBeforeColumn.Header = Tr("Now (no curves)");
+        CalibrationAfterColumn.Header = Tr("With the curves");
         CalibrateLog.Clear();
+        _calibrationLog.Clear();
         SetCalibrating(true, cancellable: true);
         var progress = new Progress<string>(Log);
         Log(string.Create(CultureInfo.CurrentCulture, $"Target: {Describe(target)}, for {CalibratedDisplayName}{(request.Profile is { } profile ? $", profile {profile}" : string.Empty)}."));
@@ -215,9 +220,9 @@ public partial class MainWindow
         var targetGamma = target.Tone == ToneTarget.KeepNative ? run.BeforeReport.Tone.EffectiveGamma : target.Gamma;
         var rows = ReportComparison.Compare(run.BeforeReport, run.AfterReport, targetGamma).Select(ToItem).ToList();
         rows.Add(new ComparisonItem(
-            "Levels kept (red / green / blue, of 256)",
-            "256 / 256 / 256",
-            string.Create(CultureInfo.InvariantCulture, $"{run.Curves.LevelsKept(0)} / {run.Curves.LevelsKept(1)} / {run.Curves.LevelsKept(2)}"),
+            Tr("Levels kept (red / green / blue, of 256)"),
+            Directed("256 / 256 / 256"),
+            Directed($"{run.Curves.LevelsKept(0)} / {run.Curves.LevelsKept(1)} / {run.Curves.LevelsKept(2)}"),
             string.Empty));
         ShowCalibrationRows(rows);
     }
@@ -251,7 +256,7 @@ public partial class MainWindow
 
         try
         {
-            File.WriteAllText(System.IO.Path.Combine(_calibrationFolder, _calibrationStamp + ".calibration.log.txt"), CalibrateLog.Text);
+            File.WriteAllText(System.IO.Path.Combine(_calibrationFolder, _calibrationStamp + ".calibration.log.txt"), _calibrationLog.ToString());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -277,7 +282,9 @@ public partial class MainWindow
         var mode = CurrentProfileName;
         var created = DateTime.Now;
         var fileName = CalibrationProfile.FileName(CalibratedDisplayName, mode, created);
-        var profile = CalibrationProfile.Create(System.IO.Path.GetFileNameWithoutExtension(fileName), Primaries(), run.After, run.Curves, created.ToUniversalTime());
+        var hardware = HardwareCheck.IsChecked == true;
+        var keepToSrgb = hardware && SrgbColorsCheck.IsChecked == true;
+        var profile = MakeProfile(System.IO.Path.GetFileNameWithoutExtension(fileName), run, hardware, keepToSrgb, created.ToUniversalTime());
         if (Simulated || SelectedMonitor is not { } monitor || InstallKey is not { } key)
         {
             try
@@ -298,7 +305,7 @@ public partial class MainWindow
 
         try
         {
-            if (!CanChangeWindows() || !ConfirmInstall(monitor, fileName, mode))
+            if (!CanChangeWindows() || !ConfirmInstall(monitor, fileName, mode, hardware, keepToSrgb))
             {
                 return;
             }
@@ -322,7 +329,9 @@ public partial class MainWindow
             if (record is not null)
             {
                 Log(CalibrationInstaller.Check(record, monitor).Message);
-                Log($"Installed, as the profile {mode}'s calibration. SoftCal's loader keeps the curves loaded from now on; click Check at any time, and Verify to measure the result.");
+                Log(hardware
+                    ? $"Installed, as the profile {mode}'s calibration. Windows applies it itself from now on: click Verify to measure whether your graphics card does it right, and Remove if it does not."
+                    : $"Installed, as the profile {mode}'s calibration. SoftCal's loader keeps the curves loaded from now on; click Check at any time, and Verify to measure the result.");
                 _calibration = null;
 
                 // The profile keeps it: applying the profile later makes Windows use it again.
@@ -358,30 +367,73 @@ public partial class MainWindow
         }
     }
 
-    private bool ConfirmInstall(DisplayMonitor monitor, string fileName, string? mode)
+    private IccProfile MakeProfile(string description, CalibrationRun run, bool hardware, bool keepToSrgb, DateTime createdUtc)
+    {
+        if (!hardware)
+        {
+            return CalibrationProfile.Create(description, Primaries(), run.After, run.Curves, createdUtc);
+        }
+
+        var light = !Simulated && SelectedMonitor is { } monitor ? DisplayLuminance.Of(monitor.DeviceName) : DisplayLuminance.Typical;
+        return CalibrationProfile.CreateHardware(description, Primaries(), run.After, run.Curves, keepToSrgb, light.MinNits, light.PeakNits, createdUtc);
+    }
+
+    private void Hardware_Changed(object sender, RoutedEventArgs e) => ShowHardwareOption();
+
+    /// <summary>Windows 11's hardware calibration is offered where the display's driver has it (and in the simulator);
+    /// keeping to sRGB, only where the display shows clearly more than sRGB, by its own data.</summary>
+    private void ShowHardwareOption()
+    {
+        var supported = Simulated || CalibrationInstaller.SupportsHardware(SelectedMonitor);
+        if (!supported)
+        {
+            HardwareCheck.IsChecked = false;
+        }
+
+        var on = HardwareCheck.IsChecked == true;
+        var wide = Primaries().AreaUvPrime() > 1.1 * RgbPrimaries.Srgb.AreaUvPrime();
+        if (!on || !wide)
+        {
+            SrgbColorsCheck.IsChecked = false;
+        }
+
+        HardwareCheck.Visibility = supported ? Visibility.Visible : Visibility.Collapsed;
+        HardwareText.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        SrgbColorsCheck.Visibility = on && wide ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private bool ConfirmInstall(DisplayMonitor monitor, string fileName, string? mode, bool hardware, bool keepToSrgb)
     {
         var display = DisplayTarget.Of(monitor);
         var previous = display is { } d ? DisplayProfileAssociation.GetDefault(d) : null;
         var system = display is { } sd ? DisplayProfileAssociation.GetDefault(sd, systemWide: true) : null;
         var windowsLoaderBack = InstallKey is { } key && CalibrationInstaller.Current(key) is { UsesSoftCalLoader: false } earlier && CalibrationInstaller.NeedsWindowsLoaderBack(earlier);
-        var advanced = DisplayConfigAdvancedColorDevice.For(monitor)?.Read() is { } state && AdvancedColorSwitches.From(state).AnyOn;
+        var switches = DisplayConfigAdvancedColorDevice.For(monitor)?.Read() is { } state ? AdvancedColorSwitches.From(state) : null;
         var text = string.Join(
             Environment.NewLine,
             $"Install this calibration for {CalibratedDisplayName}, profile {mode}?",
             string.Empty,
             $"• Adds {fileName} to Windows' color profiles ({ColorProfileStore.ColorDirectory()}).",
             $"• Makes it this display's default profile for your user (now: {previous ?? "none"}), and turns on 'Use my settings for this device' so Windows uses it rather than the system's ({system ?? "none"}).",
-            "• Adds SoftCal's loader to your startup apps (Task Manager › Startup apps): it loads the curves at every sign-in and puts them back whenever Windows resets them. No administrator prompt.",
+            hardware
+                ? "• Windows applies the curves itself, in the graphics card (hardware calibration): nothing runs in the background."
+                : "• Adds SoftCal's loader to your startup apps (Task Manager › Startup apps): it loads the curves at every sign-in and puts them back whenever Windows resets them. No administrator prompt.",
             windowsLoaderBack
                 ? "• Turns 'Use Windows display calibration' back off, as it was before SoftCal: it cannot load the curves here (Windows asks for administrator permission once)."
                 : string.Empty,
-            "• Loads the curves in the graphics card now.",
+            hardware
+                ? keepToSrgb ? "• Shows colors as sRGB: less saturated than this monitor can show." : string.Empty
+                : "• Loads the curves in the graphics card now.",
             string.Empty,
-            advanced
+            hardware
+                ? switches is { Hdr: true }
+                    ? "Note: HDR is on for this display, and this calibration is for SDR. Turn HDR off in Settings › System › Display to use it."
+                    : string.Empty
+                : switches is { AnyOn: true }
                 ? "Note: HDR or Auto Color Management is on for this display, and Windows ignores calibration curves while it is. Turn it off in Settings › System › Display to use them."
                 : string.Empty,
-            $"Remove puts all of it back. The curves fit the profile {mode} only: applying another profile in step 1 switches to that one's calibration, or removes this one.");
-        return MessageBox.Show(this, text, Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+            $"Remove puts all of it back. The curves fit the profile {mode} only: applying another profile in step 2 switches to that one's calibration, or removes this one.");
+        return MessageBox.Show(this, Tr(text), Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
     }
 
     private void Discard_Click(object sender, RoutedEventArgs e)
@@ -438,11 +490,11 @@ public partial class MainWindow
         string.Join(
             Environment.NewLine,
             [
-                "Check found something to fix (see the log). Fix it now?",
+                Tr("Check found something to fix (see the log). Fix it now?"),
                 string.Empty,
-                .. fixes.Select(f => "• " + f),
+                .. fixes.Select(f => "• " + Tr(f)),
                 string.Empty,
-                "Remove puts all of it back.",
+                Tr("Remove puts all of it back."),
             ]),
         Title,
         MessageBoxButton.OKCancel,
@@ -470,6 +522,7 @@ public partial class MainWindow
 
             await StopPreviewAsync();
             CalibrateLog.Clear();
+            _calibrationLog.Clear();
             var check = CalibrationInstaller.Check(record, monitor);
             Log(check.Message);
             if (!check.Loaded)
@@ -486,8 +539,8 @@ public partial class MainWindow
             var targetGamma = record.Target.StartsWith("own tone", StringComparison.Ordinal) && before is not null ? before.Tone.EffectiveGamma : 2.2;
             if (before is not null)
             {
-                CalibrationBeforeColumn.Header = "Before calibrating (no curves)";
-                CalibrationAfterColumn.Header = string.Create(CultureInfo.CurrentCulture, $"Now, calibrated ({now.CreatedUtc.ToLocalTime():HH:mm})");
+                CalibrationBeforeColumn.Header = Tr("Before calibrating (no curves)");
+                CalibrationAfterColumn.Header = TrFormat("Now, calibrated ({0})", now.CreatedUtc.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture));
                 ShowCalibrationRows(ReportComparison.Compare(before, now, targetGamma).Select(ToItem).ToList());
             }
 
@@ -586,7 +639,7 @@ public partial class MainWindow
         var stem = System.IO.Path.Combine(folder, outcome.Report.CreatedUtc.ToLocalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".verify");
         File.WriteAllText(stem + ".measurement.json", ReportWriter.MeasurementToJson(outcome.Measurement));
         File.WriteAllText(stem + ".html", ReportWriter.ToHtml(outcome.Report));
-        File.WriteAllText(stem + ".log.txt", CalibrateLog.Text);
+        File.WriteAllText(stem + ".log.txt", _calibrationLog.ToString());
     }
 
     private async void Revert_Click(object sender, RoutedEventArgs e)
@@ -614,7 +667,7 @@ public partial class MainWindow
 
         // Only a calibration from before SoftCal had its own loader turned Windows' loader on.
         var restoreLoader = RestoreLoaderCheck.IsChecked == true && !record.UsesSoftCalLoader && CalibrationInstaller.NeedsWindowsLoaderBack(record);
-        var lastOne = CalibrationInstaller.All().Count <= 1;
+        var othersNeedLoader = CalibrationInstaller.ForLoader().Any(r => r.DisplayKey != record.DisplayKey);
         var text = string.Join(
             Environment.NewLine,
             $"Remove SoftCal's calibration from {CalibratedDisplayName}?",
@@ -622,13 +675,15 @@ public partial class MainWindow
             $"• Removes {record.ProfileFile} from the display and from Windows' color profiles.",
             $"• Makes {record.PreviousDefault ?? "no profile"} your default again{(record.PerUserWasOn ? string.Empty : ", and turns 'Use my settings for this device' back off (Windows then uses the system's profile, as before)")}.",
             "• Sets the graphics card's curves back to linear.",
-            lastOne
+            record.Hardware
+                ? string.Empty
+                : !othersNeedLoader
                 ? "• Removes SoftCal's loader from your startup apps and stops it."
                 : "• Keeps SoftCal's loader for the other calibrated display.",
             restoreLoader
                 ? $"• Turns 'Use Windows display calibration' back {(record.LoaderSwitchWasOn ? "on" : "off")}, as it was (administrator prompt)."
                 : "• Leaves 'Use Windows display calibration' as it is now.");
-        if (MessageBox.Show(this, text, Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK)
+        if (MessageBox.Show(this, Tr(text), Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK)
         {
             return;
         }
@@ -694,12 +749,17 @@ public partial class MainWindow
         var record = InstallKey is { } key ? CalibrationInstaller.Current(key) : null;
         var owner = record is null ? null : OwnerOf(record);
         InstalledText.Text = Simulated
-            ? "Simulator: nothing is installed on this PC."
+            ? Tr("Simulator: nothing is installed on this PC.")
             : record is null
-                ? "No SoftCal calibration installed."
-                : string.Create(
-                    CultureInfo.CurrentCulture,
-                    $"Installed: {(owner is null ? "no profile's" : owner + "'s")} calibration ({record.Target}, {record.InstalledAt.LocalDateTime:g}).{(!string.Equals(owner, CurrentProfileName, StringComparison.OrdinalIgnoreCase) ? $" Not {CurrentProfileName}'s: load {CurrentProfileName} in step 1 to switch." : string.Empty)}");
+                ? Tr("No SoftCal calibration installed.")
+                : TrFormat(
+                    "Installed: the calibration of {0} ({1}, {2}).",
+                    owner ?? Tr("no profile"),
+                    Tr(record.Target),
+                    record.InstalledAt.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
+                    + (record.Hardware ? " " + Tr("Windows applies it itself (hardware calibration).") : string.Empty)
+                    + (string.Equals(owner, CurrentProfileName, StringComparison.OrdinalIgnoreCase) ? string.Empty : " " + TrFormat("To switch to {0}'s, load {1} in step 2.", CurrentProfileName, CurrentProfileName));
+        ShowHardwareOption();
         RestoreLoaderCheck.Visibility = record is { UsesSoftCalLoader: false } ? Visibility.Visible : Visibility.Collapsed;
         UpdateCalibrationButtons();
     }
@@ -729,7 +789,7 @@ public partial class MainWindow
         var busy = _calibrating is not null;
         CalibrateStartButton.IsEnabled = !busy && CameraPlaced && !BlockedHere;
         InstallButton.IsEnabled = !busy && _calibration is not null;
-        InstallButton.Content = Simulated ? "Save the file" : "Install…";
+        InstallButton.Content = Tr(Simulated ? "Save the file" : "Install…");
         DiscardButton.IsEnabled = !busy && _calibration is not null;
         var installed = !busy && InstallKey is { } key && CalibrationInstaller.Current(key) is not null && SelectedMonitor is not null;
         CheckCalibrationButton.IsEnabled = installed;
@@ -745,6 +805,8 @@ public partial class MainWindow
         NeutralGraysCheck.IsEnabled = !on;
         RefineCheck.IsEnabled = !on;
         RemeasureCheck.IsEnabled = !on;
+        HardwareCheck.IsEnabled = !on;
+        SrgbColorsCheck.IsEnabled = !on;
         if (!on)
         {
             RefreshInstalled();
@@ -754,10 +816,13 @@ public partial class MainWindow
         UpdateNavigation();
     }
 
+    /// <summary>Shown in the user's language (the measuring's own technical lines have no translation); kept in English
+    /// for the file.</summary>
     private void Log(string line)
     {
+        _calibrationLog.AppendLine(line);
         CalibrateLog.Visibility = Visibility.Visible;
-        CalibrateLog.AppendText(line + Environment.NewLine);
+        CalibrateLog.AppendText(Tr(line) + Environment.NewLine);
         CalibrateLog.ScrollToEnd();
     }
 }

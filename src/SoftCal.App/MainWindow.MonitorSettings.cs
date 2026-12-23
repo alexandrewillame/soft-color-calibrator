@@ -14,10 +14,9 @@ using SoftCal.Windows.Ddc;
 namespace SoftCal.App;
 
 /// <summary>
-/// Step 1: the monitor's settings beside a profile's. The left column is the monitor now (read over DDC/CI, typed from
-/// its menu, or loaded from a profile), whatever profile is chosen; the right one is the profile chosen, its values
-/// that differ highlighted. Load puts the profile on the monitor, Save stores the monitor's settings in it, and
-/// measuring adjusts it once they match. The monitor is read over DDC/CI once per display and session; each value says
+/// Step 2: the monitor's settings now (read over DDC/CI, typed from its menu, or loaded from a profile). Profiles are
+/// optional and folded away until there are several: opened, the profile chosen shows beside the monitor, its values
+/// that differ highlighted; Load puts it on the monitor, Save stores the monitor's settings in it. The monitor is read over DDC/CI once per display and session; each value says
 /// where it came from.
 /// </summary>
 public partial class MainWindow
@@ -34,7 +33,7 @@ public partial class MainWindow
 
     private readonly HashSet<string> _ddcReadFor = new(StringComparer.Ordinal);
 
-    /// <summary>The settings key the form was filled for (null: a display without a readable EDID): step 1 shown again
+    /// <summary>The settings key the form was filled for (null: a display without a readable EDID): step 2 shown again
     /// for the same one keeps the form as it was left.</summary>
     private string? _formKey;
 
@@ -46,6 +45,12 @@ public partial class MainWindow
     /// <summary>The profile chosen: compared, loaded, saved, measured and calibrated.</summary>
     private string? _chosenProfile;
     private bool _loadingForm;
+
+    /// <summary>The monitor is being read over DDC/CI: the values may still fill in by themselves.</summary>
+    private bool _readingDdc;
+
+    /// <summary>The field <see cref="ValidateMonitorForm"/> found wrong or missing.</summary>
+    private TextBox? _missingBox;
     private bool _settingPreset;
 
     /// <summary>A profile being loaded or deleted (it may install or remove a calibration): SoftCal is busy.</summary>
@@ -61,8 +66,8 @@ public partial class MainWindow
     /// <summary>The profile's settings before the last Save, for Undo (null: nothing to undo).</summary>
     private (string Name, MonitorSettings Settings)? _undoSave;
 
-    /// <summary>The profile chosen when it sets values the monitor does not have: measuring waits until one is loaded
-    /// or saved onto the other (null: they match, or the profile sets nothing yet).</summary>
+    /// <summary>The profile chosen when it sets values the monitor does not have: Next asks which to go on with (null:
+    /// they match, or the profile sets nothing yet).</summary>
     private string? _profileDiffers;
 
     /// <summary>The status shown last, so it is rebuilt (with its Undo link) only when it changes.</summary>
@@ -99,6 +104,7 @@ public partial class MainWindow
     {
         // A reading still on its way belongs to the form being replaced: it is dropped when it comes back.
         _ddcReadVersion++;
+        _readingDdc = false;
         ReadDdcButton.IsEnabled = !Simulated;
         TestDdcButton.IsEnabled = !Simulated;
         var key = SettingsKey;
@@ -115,7 +121,7 @@ public partial class MainWindow
                 {
                     AdoptInstalledCalibration(key);
                     current = Profiles.Current(key);
-                    TnPanelCheck.IsChecked = Profiles.IsTnPanel(key) == true;
+                    PanelBox.SelectedIndex = (int)Profiles.Panel(key);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -132,6 +138,7 @@ public partial class MainWindow
         }
 
         ShowProfiles(profile);
+        ProfilesExpander.IsExpanded |= ProfileBox.Items.Count > 1;
         if (!Simulated && (key ?? SelectedMonitor?.DeviceName) is { } readKey && _ddcReadFor.Add(readKey))
         {
             ReadDdc_Click(this, new RoutedEventArgs());
@@ -294,17 +301,24 @@ public partial class MainWindow
             return null;
         }
 
+        _missingBox = null;
+        string? Wrong(TextBox box, string problem)
+        {
+            _missingBox = box;
+            return problem;
+        }
+
         string? Check(TextBox box, string name, int max, bool required = false)
         {
             var text = box.Text.Trim();
             if (text.Length == 0)
             {
-                return required ? $"Enter the {name} the monitor's menu shows." : null;
+                return required ? Wrong(box, $"Type the {name} the monitor's menu shows.") : null;
             }
 
             return int.TryParse(text, NumberStyles.None, CultureInfo.CurrentCulture, out var v) && v <= max
                 ? null
-                : string.Create(CultureInfo.CurrentCulture, $"{char.ToUpperInvariant(name[0])}{name[1..]} must be a whole number from 0 to {max}.");
+                : Wrong(box, string.Create(CultureInfo.CurrentCulture, $"Not a whole number from 0 to {max}: {name}."));
         }
 
         var boostMax = int.TryParse(BoostMaxBox.Text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out var bm) ? bm : 100;
@@ -315,7 +329,7 @@ public partial class MainWindow
             ?? Check(BlueGainBox, "blue", 255)
             ?? Check(BoostMaxBox, "shadow boost's highest value", 100)
             ?? Check(BoostValueBox, "shadow boost's value", boostMax)
-            ?? (BoostValueBox.Text.Trim().Length > 0 && string.IsNullOrWhiteSpace(BoostNameBox.Text) ? "Give the shadow boost's name as the menu shows it (More settings)." : null);
+            ?? (BoostValueBox.Text.Trim().Length > 0 && string.IsNullOrWhiteSpace(BoostNameBox.Text) ? Wrong(BoostNameBox, "Give the shadow boost's name as the menu shows it (More settings).") : null);
     }
 
     private void MonitorForm_Changed(object sender, TextChangedEventArgs e)
@@ -359,8 +373,8 @@ public partial class MainWindow
     /// <summary>After a hand edit, the tag only says when a value is still missing.</summary>
     private void Typed(TextBlock tag, bool empty)
     {
-        tag.Text = empty ? "Type it" : string.Empty;
-        tag.ToolTip = empty ? "Type it as the monitor's menu shows it." : null;
+        tag.Text = empty ? Tr("Type it") : string.Empty;
+        tag.ToolTip = empty ? Tr("Type it as the monitor's menu shows it.") : null;
         tag.Foreground = (Brush)FindResource("WarnBrush");
     }
 
@@ -480,12 +494,12 @@ public partial class MainWindow
         var inUse = installed is not null && string.Equals(profile.Calibration?.File, installed.ProfileFile, StringComparison.OrdinalIgnoreCase);
         if (!ConfirmDialog.Ask(
             this,
-            "Delete profile",
-            $"Delete the profile {current}?",
+            Tr("Delete profile"),
+            TrFormat("Delete the profile {0}?", current),
             [],
-            "Delete",
-            note: "The monitor keeps its current settings.",
-            warning: inUse ? "Its calibration, in use now, is removed too." : null))
+            Tr("Delete"),
+            note: Tr("The monitor keeps its current settings."),
+            warning: inUse ? Tr("Its calibration, in use now, is removed too.") : null))
         {
             return;
         }
@@ -546,12 +560,12 @@ public partial class MainWindow
         var oldCalibration = profile.Calibration is not null && changed;
         if (!ConfirmDialog.Ask(
             this,
-            "Save to profile",
-            $"Save the monitor's settings to {profile.Name}?",
+            Tr("Save to profile"),
+            TrFormat("Save the monitor's settings to {0}?", profile.Name),
             ProfileComparison.Describe(profile.Settings, settings),
-            "Save",
-            note: empty ? $"{profile.Name} has no settings yet." : null,
-            warning: oldCalibration ? "Its calibration was made with the old settings: measure again afterwards to update it." : null))
+            Tr("Save"),
+            note: empty ? TrFormat("{0} has no settings yet.", profile.Name) : null,
+            warning: oldCalibration ? Tr("Its calibration was made with the old settings: measure again afterwards to update it.") : null))
         {
             return;
         }
@@ -611,10 +625,10 @@ public partial class MainWindow
         var changes = ProfileComparison.Describe(now, profile.Settings).ToList();
         var unsaved = ValidateMonitorForm() is null
             && !Profiles.List(key).Any(p => !ProfileComparison.IsEmpty(p.Settings) && ProfileComparison.Differences(now, p.Settings).Count == 0);
-        var lost = unsaved ? "The monitor's settings are in no profile: they will be lost (New… keeps them in a profile first)." : null;
+        var lost = unsaved ? Tr("The monitor's settings are in no profile: they will be lost (New… keeps them in a profile first).") : null;
         if (Simulated)
         {
-            if (!ConfirmDialog.Ask(this, "Load to the monitor", $"Load {profile.Name} to the monitor?", changes, "Load", warning: lost))
+            if (!ConfirmDialog.Ask(this, Tr("Load to the monitor"), TrFormat("Load {0} to the monitor?", profile.Name), changes, Tr("Load"), warning: lost))
             {
                 return;
             }
@@ -650,17 +664,17 @@ public partial class MainWindow
         if (plan.Calibration is CalibrationChange.Install or CalibrationChange.Remove)
         {
             var owner = installed is null ? null : Profiles.List(key).FirstOrDefault(p => string.Equals(p.Calibration?.File, installed.ProfileFile, StringComparison.OrdinalIgnoreCase))?.Name;
-            var from = installed is null ? "none" : owner is null ? "not a profile's" : owner + "'s";
-            changes.Add($"Calibration: {from} → {(plan.Calibration == CalibrationChange.Install ? profile.Name + "'s" : "none")}");
+            var from = installed is null ? Tr("none") : owner is null ? Tr("not a profile's") : TrFormat("{0}'s", owner);
+            changes.Add($"{Tr("Calibration")}: {from} {Arrow} {(plan.Calibration == CalibrationChange.Install ? TrFormat("{0}'s", profile.Name) : Tr("none"))}");
         }
 
         if (!ConfirmDialog.Ask(
             this,
-            "Load to the monitor",
-            $"Load {profile.Name} to the monitor?",
+            Tr("Load to the monitor"),
+            TrFormat("Load {0} to the monitor?", profile.Name),
             changes,
-            "Load",
-            note: plan.ByHand.Count > 0 ? "In the monitor's menu, you then set " + string.Join("; ", plan.ByHand) + "." : null,
+            Tr("Load"),
+            note: plan.ByHand.Count > 0 ? TrFormat("In the monitor's menu, you then set {0}.", string.Join("; ", plan.ByHand.Select(Tr))) : null,
             warning: lost))
         {
             return;
@@ -676,7 +690,7 @@ public partial class MainWindow
             ShowLoaded(key, loaded);
             var problems = log.Where(l => !l.StartsWith("Set over DDC/CI", StringComparison.Ordinal) && !l.StartsWith("Windows uses", StringComparison.Ordinal) && !l.StartsWith("Its calibration is the one", StringComparison.Ordinal) && !l.StartsWith("Removed the calibration", StringComparison.Ordinal)).ToList();
             _profileNote = (
-                "Loaded." + (plan.ByHand.Count > 0 ? " In the menu, set " + string.Join("; ", plan.ByHand) + "." : string.Empty) + (problems.Count > 0 ? " " + string.Join(" ", problems) : string.Empty),
+                Tr("Loaded.") + (plan.ByHand.Count > 0 ? " " + TrFormat("In the menu, set {0}.", string.Join("; ", plan.ByHand.Select(Tr))) : string.Empty) + (problems.Count > 0 ? " " + string.Join(" ", problems.Select(Tr)) : string.Empty),
                 problems.Count > 0);
 
             // What the monitor has now, read back where it can be.
@@ -723,7 +737,7 @@ public partial class MainWindow
     {
         for (var n = taken.Count + 1; ; n++)
         {
-            var name = string.Create(CultureInfo.CurrentCulture, $"Profile {n}");
+            var name = TrFormat("Profile {0}", n);
             if (!taken.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 return name;
@@ -770,6 +784,9 @@ public partial class MainWindow
         var warn = (Brush)FindResource("WarnBrush");
         var normal = (Brush)FindResource("TextBrush");
         var dim = (Brush)FindResource("TextDimBrush");
+        var open = ProfilesExpander.IsExpanded;
+        ProfileColumnTitle.Text = TrFormat("In the profile {0}", name);
+        ShowRow(open, ProfileColumnTitle, ProfileColumnLine, ProfileBrightnessText, ProfileContrastText, ProfilePresetText, ProfileGainsText);
         void Show(TextBlock block, string value, bool differs)
         {
             block.Text = value;
@@ -777,7 +794,7 @@ public partial class MainWindow
             block.FontWeight = differs ? FontWeights.SemiBold : FontWeights.Normal;
         }
 
-        void Value(TextBlock block, ProfileSetting setting) => Show(block, ProfileComparison.Text(setting, saved), differences.Contains(setting));
+        void Value(TextBlock block, ProfileSetting setting) => Show(block, Tr(ProfileComparison.Text(setting, saved)), differences.Contains(setting));
         Value(ProfileBrightnessText, ProfileSetting.Brightness);
         Value(ProfileContrastText, ProfileSetting.Contrast);
         Value(ProfilePresetText, ProfileSetting.ColorTemperature);
@@ -787,13 +804,16 @@ public partial class MainWindow
 
         // Gamma and the shadow boost have rows when the menu has them (More settings) or the profile sets them.
         var boostName = string.IsNullOrWhiteSpace(BoostNameBox.Text) ? saved.BlackBoostName : BoostNameBox.Text.Trim();
-        BoostLabel.Text = string.IsNullOrWhiteSpace(boostName) ? "Shadow boost" : boostName;
-        ShowRow(HasGammaCheck.IsChecked == true || ProfileComparison.Gamma(saved) is not null, GammaLabel, GammaBox, ProfileGammaText);
-        ShowRow(!string.IsNullOrWhiteSpace(BoostNameBox.Text) || ProfileComparison.Boost(saved) is not null, BoostLabel, BoostValueBox, ProfileBoostText);
+        BoostLabel.Text = string.IsNullOrWhiteSpace(boostName) ? Tr("Shadow boost") : boostName;
+        ShowRow(HasGammaCheck.IsChecked == true || (open && ProfileComparison.Gamma(saved) is not null), GammaLabel, GammaBox);
+        ShowRow(open && GammaBox.Visibility == Visibility.Visible, ProfileGammaText);
+        ShowRow(!string.IsNullOrWhiteSpace(BoostNameBox.Text) || (open && ProfileComparison.Boost(saved) is not null), BoostLabel, BoostValueBox);
+        ShowRow(open && BoostValueBox.Visibility == Visibility.Visible, ProfileBoostText);
 
         // Windows' calibration: not on the simulator, which changes nothing in Windows.
         var calibrationDiffers = false;
-        ShowRow(!Simulated, CalibrationLabel, MonitorCalibrationText, ProfileCalibrationText);
+        ShowRow(!Simulated && (open || installed is not null), CalibrationLabel, MonitorCalibrationText);
+        ShowRow(!Simulated && open, ProfileCalibrationText);
         if (!Simulated)
         {
             var own = profile?.Calibration;
@@ -801,65 +821,83 @@ public partial class MainWindow
             calibrationDiffers = !empty && Redirected is null
                 && (usable ? !string.Equals(installed?.ProfileFile, own!.File, StringComparison.OrdinalIgnoreCase) : installed is not null);
             MonitorCalibrationText.Text = installed is null
-                ? "None"
-                : profiles.FirstOrDefault(p => string.Equals(p.Calibration?.File, installed.ProfileFile, StringComparison.OrdinalIgnoreCase)) is { } owner ? $"{owner.Name}'s" : "Not a profile's";
-            MonitorCalibrationText.ToolTip = installed is null ? null : $"{installed.Target}, installed {installed.InstalledAt.LocalDateTime:g}";
-            Show(ProfileCalibrationText, own is null ? "None" : usable ? $"Made {own.CreatedAt.LocalDateTime:d}" : "File missing", calibrationDiffers);
-            ProfileCalibrationText.ToolTip = own?.Target;
+                ? Tr("None")
+                : profiles.FirstOrDefault(p => string.Equals(p.Calibration?.File, installed.ProfileFile, StringComparison.OrdinalIgnoreCase)) is { } owner ? TrFormat("{0}'s", owner.Name) : Upper(Tr("not a profile's"));
+            MonitorCalibrationText.ToolTip = installed is null ? null : TrFormat("{0}, installed {1}", Tr(installed.Target), installed.InstalledAt.LocalDateTime.ToString("g", CultureInfo.CurrentCulture));
+            Show(ProfileCalibrationText, own is null ? Tr("None") : usable ? TrFormat("Made {0}", own.CreatedAt.LocalDateTime.ToString("d", CultureInfo.CurrentCulture)) : Tr("File missing"), calibrationDiffers);
+            ProfileCalibrationText.ToolTip = own is null ? null : Tr(own.Target);
         }
 
-        // Measuring waits while the profile sets values the monitor does not have: one is loaded or saved first.
         _profileDiffers = key is not null && !empty && ProfileComparison.Changes(monitor, saved).Count > 0 ? name : null;
 
-        var differing = differences.Order().Select(d => ProfileComparison.Name(d, boostName)).ToList();
+        var differing = differences.Order().Select(d => Tr(ProfileComparison.Name(d, boostName))).ToList();
         if (calibrationDiffers)
         {
-            differing.Add("calibration");
+            differing.Add(Lower(Tr("Calibration")));
         }
 
         var match = profiles.FirstOrDefault(p => p != profile && !ProfileComparison.IsEmpty(p.Settings) && ProfileComparison.Differences(monitor, p.Settings).Count == 0)?.Name;
         var comparison = differing.Count == 0
             ? null
-            : $"{Sentence(differing)} {(differing.Count == 1 ? "differs" : "differ")}.{(match is null ? string.Empty : $" The monitor has {match}'s settings.")}";
+            : !open ? TrFormat("Changed since they were last saved here: {0}.", Lower(Sentence(differing)))
+            : TrFormat(differing.Count == 1 ? "{0} differs." : "{0} differ.", Sentence(differing)) + (match is null ? string.Empty : " " + TrFormat("The monitor has {0}'s settings.", match));
         string status;
         string brushKey;
-        if (key is null)
+        if (!open && _profileNote is null)
         {
-            (status, brushKey) = ("No EDID: profiles cannot be kept for this display.", "TextDimBrush");
+            // Profiles folded away: only that the monitor is no longer as SoftCal last kept it, which holds nothing up.
+            (status, brushKey) = (ValidateMonitorForm() is null ? comparison ?? string.Empty : string.Empty, "TextDimBrush");
+        }
+        else if (key is null)
+        {
+            (status, brushKey) = (Tr("No EDID: profiles cannot be kept for this display."), "TextDimBrush");
         }
         else if (_profileNote is { } note)
         {
             // What was just done, and what still differs after it (a value the monitor did not take, say).
             (status, brushKey) = note.Problem || comparison is null || Busy
-                ? (note.Text, note.Problem ? "WarnBrush" : "TextDimBrush")
-                : ($"{note.Text} {comparison}", "WarnBrush");
+                ? (Tr(note.Text), note.Problem ? "WarnBrush" : "TextDimBrush")
+                : ($"{Tr(note.Text)} {comparison}", "WarnBrush");
         }
         else if (ValidateMonitorForm() is { } formError)
         {
-            (status, brushKey) = (formError, "WarnBrush");
+            (status, brushKey) = (Tr(formError), "WarnBrush");
         }
         else if (empty)
         {
-            (status, brushKey) = ($"{name} has no settings yet: Save to profile stores the monitor's.", "TextDimBrush");
+            (status, brushKey) = (TrFormat("{0} has no settings yet: Save to profile stores the monitor's.", name), "TextDimBrush");
         }
         else
         {
-            (status, brushKey) = comparison is null ? ($"✓ {name} is on the monitor.", "GoodBrush") : (comparison, "WarnBrush");
+            (status, brushKey) = comparison is null ? (TrFormat("✓ {0} is on the monitor.", name), "GoodBrush") : (comparison, "WarnBrush");
         }
 
-        ShowStatus(status, (Brush)FindResource(brushKey), undo: _undoSave is not null && _profileNote is not null);
+        ShowStatus(
+            status,
+            (Brush)FindResource(brushKey),
+            _undoSave is not null && _profileNote is not null ? StatusLink.Undo
+                : !open && _profileNote is null && status.Length > 0 && !Busy ? StatusLink.PutBack : StatusLink.None);
 
         var usableNow = key is not null && !Busy;
         SaveProfileButton.IsEnabled = usableNow && ValidateMonitorForm() is null && ProfileComparison.Changes(saved, monitor).Count > 0;
         ApplyProfileButton.IsEnabled = usableNow && !empty && (ProfileComparison.Changes(monitor, saved).Count > 0 || calibrationDiffers);
     }
 
-    /// <summary>The status under the table, with an Undo link after a Save; rebuilt only when it changes (a link being
-    /// clicked is not replaced under the pointer).</summary>
-    private void ShowStatus(string status, Brush brush, bool undo)
+    private enum StatusLink
+    {
+        None,
+        Undo,
+        PutBack,
+    }
+
+    /// <summary>The status under the table, with a link after a Save (Undo) or when the monitor has changed since its
+    /// settings were kept (put them back); rebuilt only when it changes (a link being clicked is not replaced under the
+    /// pointer).</summary>
+    private void ShowStatus(string status, Brush brush, StatusLink link)
     {
         ProfileStatus.Foreground = brush;
-        var shown = undo ? status + "\n(undo)" : status;
+        ProfileStatus.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var shown = $"{status}\n({link})";
         if (shown == _shownStatus)
         {
             return;
@@ -868,12 +906,25 @@ public partial class MainWindow
         _shownStatus = shown;
         ProfileStatus.Inlines.Clear();
         ProfileStatus.Inlines.Add(new Run(status));
-        if (undo)
+        if (link == StatusLink.None)
         {
-            var link = new Hyperlink(new Run("Undo")) { ToolTip = "Puts back the profile's settings from before the Save." };
-            link.Click += UndoSave_Click;
-            ProfileStatus.Inlines.Add(new Run(" "));
-            ProfileStatus.Inlines.Add(link);
+            return;
+        }
+
+        var hyperlink = link == StatusLink.Undo
+            ? new Hyperlink(new Run(Tr("Undo"))) { ToolTip = Tr("Puts back the profile's settings from before the Save.") }
+            : new Hyperlink(new Run(Tr("Put the saved values back on the monitor…"))) { ToolTip = Tr("Asks first, and lists what changes.") };
+        hyperlink.Click += link == StatusLink.Undo ? UndoSave_Click : ApplyProfile_Click;
+        ProfileStatus.Inlines.Add(new Run(" "));
+        ProfileStatus.Inlines.Add(hyperlink);
+    }
+
+    /// <summary>The profiles opened or folded away: their column beside the monitor's follows.</summary>
+    private void Profiles_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded)
+        {
+            UpdateNavigation();
         }
     }
 
@@ -888,12 +939,15 @@ public partial class MainWindow
     /// <summary>"Contrast", "Brightness and contrast", "Brightness, contrast and RGB".</summary>
     private static string Sentence(IReadOnlyList<string> names)
     {
-        var list = names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
-        return char.ToUpperInvariant(list[0]) + list[1..];
+        var list = names.Count == 1 ? names[0] : TrFormat("{0} and {1}", string.Join(", ", names.Take(names.Count - 1)), names[^1]);
+        return Upper(list);
     }
 
+    /// <summary>The panel type chosen.</summary>
+    private PanelKind SelectedPanel => (PanelKind)Math.Max(0, PanelBox.SelectedIndex);
+
     /// <summary>The user's answer is kept for the monitor (all its profiles).</summary>
-    private void TnPanel_Changed(object sender, RoutedEventArgs e)
+    private void Panel_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingForm || !IsLoaded || SettingsKey is not { } key)
         {
@@ -902,7 +956,7 @@ public partial class MainWindow
 
         try
         {
-            Profiles.SetTnPanel(key, TnPanelCheck.IsChecked == true);
+            Profiles.SetPanel(key, SelectedPanel);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -927,7 +981,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            MessageBox.Show(this, $"No browser could be opened ({ex.Message}). Search the web for: {query}", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, Tr($"No browser could be opened ({ex.Message}). Search the web for: {query}"), Title, MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
@@ -958,6 +1012,7 @@ public partial class MainWindow
                 _ when read is not null && !Simulated => ("Check it", dim, "Not readable over DDC/CI: check it against the monitor's menu."),
                 _ => (string.Empty, dim, (string?)null),
             };
+            (tag.Text, tag.ToolTip) = (Tr(tag.Text), tag.ToolTip is string tip ? Tr(tip) : null);
         }
 
         static bool Has(IReadOnlySet<byte>? r, params byte[] codes) => r is not null && codes.All(r.Contains);
@@ -967,7 +1022,7 @@ public partial class MainWindow
 
         // Never read (brands report it differently): only asked for when missing.
         (PresetSource.Text, PresetSource.Foreground, PresetSource.ToolTip) = _presetName is null
-            ? ("Choose it", warn, "As the monitor's menu shows it")
+            ? (Tr("Choose it"), warn, Tr("As the monitor's menu shows it"))
             : (string.Empty, dim, (string?)null);
     }
 
@@ -975,14 +1030,16 @@ public partial class MainWindow
     {
         if (Simulated || SelectedMonitor is not { } monitor)
         {
-            DdcStatus.Text = Simulated ? "Simulator: type any values." : string.Empty;
+            DdcStatus.Text = Simulated ? Tr(SimulatorValues) : string.Empty;
             return;
         }
 
         var version = ++_ddcReadVersion;
         var readKey = SettingsKey ?? monitor.DeviceName;
         ReadDdcButton.IsEnabled = false;
-        DdcStatus.Text = "Reading…";
+        _readingDdc = true;
+        DdcStatus.Text = Tr("Reading…");
+        UpdateNavigation();
         try
         {
             var reports = await DdcCiProbe.ProbeAsync(monitor, TimeSpan.FromSeconds(2), CancellationToken.None);
@@ -1021,8 +1078,8 @@ public partial class MainWindow
 
             ShowSources(read);
             DdcStatus.Text = read.Overlaps([(byte)0x10, (byte)0x12, (byte)0x16, (byte)0x18, (byte)0x1A])
-                ? string.Create(CultureInfo.CurrentCulture, $"Read at {DateTime.Now:t}")
-                : "No answer: type the values from its menu.";
+                ? TrFormat("Read at {0}", DateTime.Now.ToString("t", CultureInfo.CurrentCulture))
+                : Tr("No answer: type the values from its menu.");
         }
 #pragma warning disable CA1031 // An async void handler must never let an error crash the app; it is shown.
         catch (Exception ex)
@@ -1030,7 +1087,7 @@ public partial class MainWindow
         {
             if (version == _ddcReadVersion)
             {
-                DdcStatus.Text = "Reading failed: " + ex.Message;
+                DdcStatus.Text = Tr("Reading failed: " + ex.Message);
                 ShowSources(new HashSet<byte>());
             }
         }
@@ -1038,6 +1095,7 @@ public partial class MainWindow
         {
             if (version == _ddcReadVersion)
             {
+                _readingDdc = false;
                 ReadDdcButton.IsEnabled = !Simulated;
                 UpdateNavigation();
             }

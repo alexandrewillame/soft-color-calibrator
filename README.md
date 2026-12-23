@@ -91,12 +91,15 @@ measurement out of comparisons, so the camera's own colors and response never en
 
 ### A run
 
-About 2 to 3 minutes, in four steps:
+Measuring takes about 2 to 3 minutes. SoftCal guides you through six steps:
 
-1. **Your monitor:** choose the monitor and, in **Match its white to**, optionally the reference screen.
-2. **Camera:** rest the camera, in its paper tube, flat against the screen. A live view shows when it is on the
+1. **Before you start:** a checklist of what disturbs a measurement (Night light, automatic picture modes, a cold
+   monitor…), with buttons that open the right Windows settings.
+2. **Your monitor:** choose the monitor and, in **Match its white to**, optionally the reference screen. Check its
+   settings, read over DDC/CI or copied from its menu.
+3. **Camera:** rest the camera, in its paper tube, flat against the screen. A live view shows when it is on the
    measuring area and straight. Keep the room light as it is until the end.
-3. **Measure:** SoftCal goes through the settings one at a time, measuring after each change:
+4. **Measure:** SoftCal goes through the settings one at a time, measuring after each change:
    - **Picture-dependent brightness:** checks that the monitor keeps a steady light whatever is on screen (dynamic
      contrast and ECO modes would skew every reading) and asks you to turn it off if not.
    - **Contrast:** lowered until the brightest steps of red, green and blue stay apart (no clipped whites), then raised
@@ -107,8 +110,9 @@ About 2 to 3 minutes, in four steps:
    - **White** (with a reference screen): you move the camera to the reference screen, then back. SoftCal changes
      the monitor's red, green and blue until both whites read the same, within about 1 to 2.5 %, roughly one step of
      those settings.
-4. **Result:** every setting before and after, with the reason, and what the settings could not fix (for example
+5. **Result:** every setting before and after, with the reason, and what the settings could not fix (for example
    shadows that no setting lifts). The new values are already on the monitor.
+6. **Put things back:** the same checklist, to turn on again what you had turned off.
 
 The white ends up as correct as the reference: a laptop, or a monitor in its sRGB or 6500 K mode, makes a good one.
 Without a reference, the result's color row says "Not measured".
@@ -124,10 +128,16 @@ Under **Advanced** in the app's menu:
   grays. SoftCal creates an ICC profile with graphics-card curves to gamma 2.2 (or sRGB) and neutral grays, lets you
   try it before installing, and checks it by measuring again. Unlike the monitor settings, this lives on the PC: a small
   startup loader keeps the curves in the graphics card (Windows resets them after sign-in, sleep and display changes).
-  **Remove** takes it all out again.
+  **Remove** takes it all out again. Optionally (experimental, off by default), Windows 11's hardware calibration
+  applies the curves instead of the loader, where the graphics driver offers it.
 - **Profiles:** save the monitor's settings for day, night or games and load them back onto the monitor with one
   button.
-- **Simulator:** try the whole app without a camera, on a simulated monitor.
+- **Simulator:** try the whole app without a camera, on a pretend monitor. Nothing is measured and none of your settings
+  change; a red frame shows that it is on.
+
+**Languages:** English, العربية, Deutsch, Español, Français, 日本語, 한국어, Português (Brasil), Русский, Türkçe and
+简体中文. SoftCal starts in Windows' language; the list at the bottom of the menu changes it. SoftCal Camera follows the phone's language. Something reads
+wrong? [Correct a translation or add a language](CONTRIBUTING.md#translations).
 
 <details>
 <summary><b>More screenshots</b></summary>
@@ -155,7 +165,7 @@ screens are drawn from SoftCal Camera's layout.</sub>
   - a USB webcam that lets apps set its exposure (a Logitech C920e works well), or
   - an Android phone or tablet (Android 9 or later) running **SoftCal Camera**, on the same Wi-Fi as the PC. iPhone
     and iPad: coming soon.
-- **A black paper tube** around the camera (step 2 gives the length) to keep the room's light off the measured spot,
+- **A black paper tube** around the camera (step 3 gives the length) to keep the room's light off the measured spot,
   and something to hold the camera still against the screen, like a stack of books.
 - **DDC/CI** on the monitor, so SoftCal can set its values itself: most external monitors have it, some need it turned
   on in their menu. Without it, SoftCal gives each value to set by hand.
@@ -173,8 +183,9 @@ screens are drawn from SoftCal Camera's layout.</sub>
 
 ## Privacy
 
-No account, no ads, no telemetry. Measurements, reports and profiles stay on your PC; SoftCal Camera talks only to
-SoftCal on your local network, while you use it. [Privacy policy](https://alexandrewillame.github.io/soft-color-calibrator/privacy.html).
+No account, no telemetry. Measurements, reports and profiles stay on your PC; SoftCal Camera sends its measurements only
+to SoftCal, on your local network. The Android app shows an ad banner (Google AdMob); the
+Windows, iPhone and iPad apps have no ads. [Privacy policy](https://alexandrewillame.github.io/soft-color-calibrator/privacy.html).
 
 ## Build from source
 

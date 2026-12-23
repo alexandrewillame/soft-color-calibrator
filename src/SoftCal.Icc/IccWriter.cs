@@ -35,6 +35,12 @@ public static class IccWriter
             tags.Add(("vcgt", VideoCardGammaTag(vcgt)));
         }
 
+        if (profile.Hardware is { } hardware)
+        {
+            tags.Add(("lumi", XyzTag(new Xyz(0, hardware.PeakNits, 0))));
+            tags.Add(("MHC2", HardwareTag(hardware)));
+        }
+
         var tableSize = 4 + (12 * tags.Count);
         var offset = Align(128 + tableSize);
         var placed = new List<(string Signature, int Offset, byte[] Data)>();
@@ -155,6 +161,47 @@ public static class IccWriter
             var lower = Math.Min((int)position, curve.Count - 2);
             var value = curve[lower] + ((curve[lower + 1] - curve[lower]) * (position - lower));
             BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(12 + (2 * i)), (ushort)Math.Round(Math.Clamp(value, 0, 1) * 65535));
+        }
+
+        return data;
+    }
+
+    /// <summary>MHC2: the luminances, then a 3 × 4 matrix (its fourth column is not used) and one 'sf32' curve per
+    /// channel, each found by its offset from the tag's start.</summary>
+    private static byte[] HardwareTag(HardwareCalibration hardware)
+    {
+        const int header = 36;
+        const int matrixSize = 12 * 4;
+        const int curveSize = 8 + (4 * VideoCardGamma.Entries);
+        var data = new byte[header + matrixSize + (3 * curveSize)];
+        void Int(int at, int value) => BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(at), value);
+        WriteSignature(data, "MHC2");
+        Int(8, VideoCardGamma.Entries);
+        Int(12, S15Fixed16(hardware.MinNits));
+        Int(16, S15Fixed16(hardware.PeakNits));
+        Int(20, header);
+        var m = hardware.XyzMatrix;
+        double[] matrix = [m.M11, m.M12, m.M13, 0, m.M21, m.M22, m.M23, 0, m.M31, m.M32, m.M33, 0];
+        for (var i = 0; i < matrix.Length; i++)
+        {
+            Int(header + (4 * i), S15Fixed16(matrix[i]));
+        }
+
+        for (var c = 0; c < 3; c++)
+        {
+            var at = header + matrixSize + (c * curveSize);
+            Int(24 + (4 * c), at);
+            WriteSignature(data.AsSpan(at), "sf32");
+            var curve = hardware.Curves[c];
+            if (curve.Count != VideoCardGamma.Entries)
+            {
+                throw new ArgumentException("Each curve has 256 entries.", nameof(hardware));
+            }
+
+            for (var i = 0; i < curve.Count; i++)
+            {
+                Int(at + 8 + (4 * i), S15Fixed16(curve[i] / 65535.0));
+            }
         }
 
         return data;

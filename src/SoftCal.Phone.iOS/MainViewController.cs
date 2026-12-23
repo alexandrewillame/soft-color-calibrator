@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using AVFoundation;
 using CoreMotion;
+using SoftCal.Languages;
 using SoftCal.Remote;
 
 namespace SoftCal.Phone.iOS;
@@ -63,6 +64,7 @@ public sealed class MainViewController : UIViewController
     public override void ViewDidLoad()
     {
         base.ViewDidLoad();
+        Texts.Use(Texts.CodeFor(NSLocale.PreferredLanguages.FirstOrDefault() ?? "en"));
         BuildLayout();
         switch (AVCaptureDevice.GetAuthorizationStatus(AVAuthorizationMediaType.Video))
         {
@@ -284,8 +286,8 @@ public sealed class MainViewController : UIViewController
 
         var addresses = Network.LocalAddresses();
         _address.Text = addresses.Count == 0
-            ? $"Not on Wi-Fi: connect the {Device} to the same network as the PC."
-            : string.Create(CultureInfo.InvariantCulture, $"This {Device}: {string.Join(", ", addresses)}  ·  port {server.Port}");
+            ? Tr($"Not on Wi-Fi: connect the {Device} to the same network as the PC.")
+            : Tr(string.Create(CultureInfo.InvariantCulture, $"This {Device}: {string.Join(", ", addresses)}  ·  port {server.Port}"));
         _address.TextColor = addresses.Count == 0 ? Warn : Dim;
 
         var now = (Frames: _camera?.FramesSeen ?? 0, Statistics: server.FramesSent, Pictures: server.PicturesSent, At: Environment.TickCount64);
@@ -307,9 +309,9 @@ public sealed class MainViewController : UIViewController
         if (_camera is { } camera)
         {
             var flowing = camera.IsOpen && frames >= 0.5;
-            _frames.Text = !camera.IsOpen ? "Camera: off (it starts when SoftCal needs it)"
+            _frames.Text = Tr(!camera.IsOpen ? "Camera: off (it starts when SoftCal needs it)"
                 : flowing ? string.Create(CultureInfo.InvariantCulture, $"Camera: on, {frames:0} frames a second")
-                : "Camera: no frames";
+                : "Camera: no frames");
             _frames.TextColor = !camera.IsOpen || flowing ? Dim : Warn;
         }
 
@@ -335,33 +337,33 @@ public sealed class MainViewController : UIViewController
             text = "Connected: sending nothing right now.";
         }
 
-        _sending.Text = text;
+        _sending.Text = Tr(text);
         _sending.TextColor = statistics >= 0.5 || pictures >= 0.2 ? Good : Dim;
     }
 
     private void Show(PhoneServerStatus status)
     {
         _shown = status;
-        _code.AttributedText = new NSAttributedString(Spaced(status.Code), new UIStringAttributes { Font = _code.Font, ForegroundColor = Bright, KerningAdjustment = 2.9f });
+        _code.AttributedText = new NSAttributedString(Directed(Spaced(status.Code)), new UIStringAttributes { Font = _code.Font, ForegroundColor = Bright, KerningAdjustment = 2.9f });
         if (status.State == PhoneServerState.Connected)
         {
-            _status.Text = _measuring ? $"Measuring: keep the {Device} still." : $"Connected to {status.Peer}";
+            _status.Text = _measuring ? Tr($"Measuring: keep the {Device} still.") : TrFormat("Connected to {0}", status.Peer);
             _status.TextColor = Good;
-            _hint.Text = $"Place the {Device} as SoftCal shows: its back camera, in its black tube, against the outlined area.";
+            _hint.Text = Tr($"Place the {Device} as SoftCal shows: its back camera, in its black tube, against the outlined area.");
         }
         else
         {
             SetMeasuring(false);
-            _status.Text = "Waiting for SoftCal on the PC…";
+            _status.Text = Tr("Waiting for SoftCal on the PC…");
             _status.TextColor = Bright;
-            _hint.Text = "In SoftCal on the PC, choose Phone in the camera step, then type this code.";
+            _hint.Text = Tr("In SoftCal on the PC, choose Phone in the camera step, then type this code.");
         }
 
         // Where to get SoftCal, until a PC connects (then it is there).
         _getSoftCal.Hidden = status.State == PhoneServerState.Connected;
 
         // What just happened (SoftCal disconnected, a new code after wrong ones), under the state.
-        _note.Text = status.Message ?? string.Empty;
+        _note.Text = Tr(status.Message);
         _note.Hidden = status.Message is null;
     }
 
@@ -408,7 +410,7 @@ public sealed class MainViewController : UIViewController
 
     private void ShowProblem(string? line)
     {
-        _problem.Text = line ?? string.Empty;
+        _problem.Text = Tr(line);
         _problem.Hidden = line is null;
     }
 
@@ -453,7 +455,7 @@ public sealed class MainViewController : UIViewController
         var title = new UIStackView { Axis = UILayoutConstraintAxis.Horizontal, Alignment = UIStackViewAlignment.Center };
         title.AddArrangedSubview(Label("SoftCal Camera", 18, Dim));
         var privacy = new UIButton(UIButtonType.System);
-        privacy.SetAttributedTitle(new NSAttributedString("Privacy policy", new UIStringAttributes { Font = UIFont.SystemFontOfSize(14), ForegroundColor = Dim, UnderlineStyle = NSUnderlineStyle.Single }), UIControlState.Normal);
+        privacy.SetAttributedTitle(new NSAttributedString(Tr("Privacy policy"), new UIStringAttributes { Font = UIFont.SystemFontOfSize(14), ForegroundColor = Dim, UnderlineStyle = NSUnderlineStyle.Single }), UIControlState.Normal);
         privacy.SetContentHuggingPriority((float)UILayoutPriority.Required, UILayoutConstraintAxis.Horizontal);
         privacy.TouchUpInside += (_, _) => OpenPrivacyPolicy();
         title.AddArrangedSubview(privacy);
@@ -499,8 +501,9 @@ public sealed class MainViewController : UIViewController
         // opens in the browser. Until a PC connects; the two lines are grouped so the space below stays the same.
         _getSoftCal = Label(string.Empty, 15, Dim);
         var address = ProjectUrl["https://".Length..];
-        var line = new NSMutableAttributedString($"Get SoftCal for Windows, free: {address}", new UIStringAttributes { Font = _getSoftCal.Font, ForegroundColor = Dim });
-        line.AddAttributes(new UIStringAttributes { ForegroundColor = Bright, UnderlineStyle = NSUnderlineStyle.Single }, new NSRange(line.Length - address.Length, address.Length));
+        var offer = TrFormat("Get SoftCal for Windows, free: {0}", address);
+        var line = new NSMutableAttributedString(offer, new UIStringAttributes { Font = _getSoftCal.Font, ForegroundColor = Dim });
+        line.AddAttributes(new UIStringAttributes { ForegroundColor = Bright, UnderlineStyle = NSUnderlineStyle.Single }, new NSRange(offer.IndexOf(address, StringComparison.Ordinal), address.Length));
         _getSoftCal.AttributedText = line;
         _getSoftCal.UserInteractionEnabled = true;
         _getSoftCal.AccessibilityTraits = UIAccessibilityTrait.Link;
@@ -526,7 +529,7 @@ public sealed class MainViewController : UIViewController
 
         // Beside the line that needs it: only when the camera was refused.
         _settings = new UIButton(UIButtonType.System) { Hidden = true, HorizontalAlignment = UIControlContentHorizontalAlignment.Leading };
-        _settings.SetTitle("Open Settings", UIControlState.Normal);
+        _settings.SetTitle(Tr("Open Settings"), UIControlState.Normal);
         _settings.SetTitleColor(Warn, UIControlState.Normal);
         _settings.TouchUpInside += (_, _) => OpenSettings();
         page.AddArrangedSubview(_settings);
@@ -535,7 +538,7 @@ public sealed class MainViewController : UIViewController
     /// <summary>A label of <paramref name="points"/> at the default text size, larger with the user's larger text.</summary>
     private static UILabel Label(string text, float points, UIColor color) => new()
     {
-        Text = text,
+        Text = Tr(text),
         TextColor = color,
         Font = UIFontMetrics.DefaultMetrics.GetScaledFont(UIFont.SystemFontOfSize(points)!),
         AdjustsFontForContentSizeCategory = true,
@@ -574,7 +577,7 @@ public sealed class MainViewController : UIViewController
             {
                 using var centered = new NSMutableParagraphStyle { Alignment = UITextAlignment.Center };
                 var off = new UIStringAttributes { Font = UIFont.SystemFontOfSize(14), ForegroundColor = Dim, ParagraphStyle = centered };
-                using var text = new NSString("Camera off\nit starts when SoftCal needs it");
+                using var text = new NSString(Tr("Camera off\nit starts when SoftCal needs it"));
                 text.DrawString(new CGRect(0, (h / 2) - 20, w, 44), off);
                 return;
             }
@@ -593,7 +596,7 @@ public sealed class MainViewController : UIViewController
             outline.LineWidth = 3;
             Warn.SetStroke();
             outline.Stroke();
-            using var label = new NSString("measured");
+            using var label = new NSString(Tr("measured"));
             label.DrawString(new CGPoint(left, Math.Max(0, top - 18)), new UIStringAttributes { Font = UIFont.SystemFontOfSize(13), ForegroundColor = Warn });
         }
     }

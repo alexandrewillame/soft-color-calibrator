@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- SoftCal Camera: the Android app that lends a phone's camera to SoftCal on the PC (see docs/phone-link.md).
-       Built apart from the PC solution (build-phone.bat): it needs the .NET Android workload, a JDK and the Android SDK. -->
+       Built apart from the PC solution (build.bat android): it needs the .NET Android workload, a JDK and the Android SDK. -->
   <PropertyGroup>
     <TargetFramework>net10.0-android</TargetFramework>
     <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
@@ -12,6 +12,8 @@
     <ApplicationTitle>SoftCal Camera</ApplicationTitle>
     <!-- Android's own analyzers and SDK notices are not this repository's warnings. -->
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- The ads library brings Android libraries a patch version apart from each other: they work together. -->
+    <NoWarn>$(NoWarn);NU1608</NoWarn>
     <!-- Camera frames are read in place from their direct buffers. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -32,7 +34,22 @@
     <AndroidPackageFormats>aab;apk</AndroidPackageFormats>
   </PropertyGroup>
 
-  <!-- Signed with the app's own key when build-phone.bat has made it (kept with the Android tools, outside this
+  <!-- The ad at the bottom of the screen (AdBanner.cs): the app's own AdMob id in release builds, Google's test ads in all
+       others (or with -p:SoftCalTestAds=true): tapping real ads while testing is forbidden. -->
+  <PropertyGroup>
+    <SoftCalTestAds Condition="'$(SoftCalTestAds)' == '' and '$(Configuration)' != 'Release'">true</SoftCalTestAds>
+    <AdMobAppId>ca-app-pub-4668070386151961~2269850660</AdMobAppId>
+    <AdMobAppId Condition="'$(SoftCalTestAds)' == 'true'">ca-app-pub-3940256099942544~3347511713</AdMobAppId>
+    <AndroidManifestPlaceholders>adMobAppId=$(AdMobAppId)</AndroidManifestPlaceholders>
+    <DefineConstants Condition="'$(SoftCalTestAds)' == 'true'">$(DefineConstants);TEST_ADS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Xamarin.Google.UserMessagingPlatform" />
+    <PackageReference Include="Xamarin.GooglePlayServices.Ads" />
+  </ItemGroup>
+
+  <!-- Signed with the app's own key when build.bat has made it (kept with the Android tools, outside this
        repository; the password is read from its file), so each build installs over the last one. On Google Play it is
        the upload key: Google signs the app that people download with its own key (Play App Signing). -->
   <PropertyGroup Condition="Exists('$(USERPROFILE)\Android\softcal-camera.keystore')">
@@ -44,10 +61,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SoftCal.Languages\SoftCal.Languages.csproj" />
     <ProjectReference Include="..\SoftCal.Remote\SoftCal.Remote.csproj" />
   </ItemGroup>
 
-  <!-- The toolchain installed for this repository lives outside AppData (see build-phone.bat). -->
+  <!-- Tr("text"): the text in the device's language. -->
+  <ItemGroup>
+    <Using Include="SoftCal.Languages.Texts" Static="true" />
+  </ItemGroup>
+
+  <!-- The toolchain installed for this repository lives outside AppData (see build.bat). -->
   <PropertyGroup>
     <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' and Exists('$(USERPROFILE)\Android\Sdk')">$(USERPROFILE)\Android\Sdk</AndroidSdkDirectory>
     <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' and Exists('$(USERPROFILE)\Android\openjdk')">$(USERPROFILE)\Android\openjdk</JavaSdkDirectory>

@@ -13,7 +13,7 @@ using SoftCal.Remote;
 namespace SoftCal.App;
 
 /// <summary>
-/// Step 2 with a phone: SoftCal Camera open on a phone on the same network is found by name (or its address typed),
+/// Step 3 with a phone: SoftCal Camera open on a phone on the same network is found by name (or its address typed),
 /// and paired with the code it shows. The link stays open from step to step until it is disconnected, the phone goes
 /// away, or SoftCal closes; the phone puts its camera back in automatic whenever it drops.
 /// </summary>
@@ -326,9 +326,9 @@ public partial class MainWindow
         string text;
         if (_phone is { IsConnected: true } phone)
         {
-            PhoneTubeRun.Text = string.Create(
+            PhoneTubeRun.Text = Tr(string.Create(
                 CultureInfo.InvariantCulture,
-                $"Tape a black paper tube (about {MeasurementSession.PhoneTubeCentimetres(phone.Capabilities):0} cm) around the phone's main camera.");
+                $"Tape a black paper tube (about {MeasurementSession.PhoneTubeCentimetres(phone.Capabilities):0} cm) around the phone's main camera."));
             var cannot = PhoneInstrument.CannotMeasureReason(phone.Capabilities);
             text = cannot is null
                 ? $"Connected to {PhoneInstrument.Name(phone.Phone)}."
@@ -353,7 +353,7 @@ public partial class MainWindow
             color = (Brush)FindResource("TextDimBrush");
         }
 
-        PhoneStatus.Text = text;
+        PhoneStatus.Text = Tr(text);
         PhoneStatus.Foreground = color;
     }
 

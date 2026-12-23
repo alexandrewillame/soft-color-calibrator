@@ -84,7 +84,10 @@ public static class IccReader
             ReadXyz(Tag("bXYZ", bytes)),
             [ReadCurve(Tag("rTRC", bytes)), ReadCurve(Tag("gTRC", bytes)), ReadCurve(Tag("bTRC", bytes))],
             tags.ContainsKey("vcgt") ? ReadVcgt(Tag("vcgt", bytes)) : null,
-            created);
+            created)
+        {
+            Hardware = tags.ContainsKey("MHC2") ? ReadHardware(Tag("MHC2", bytes)) : null,
+        };
     }
 
     private static string Signature(ReadOnlySpan<byte> bytes) => Encoding.ASCII.GetString(bytes[..4]);
@@ -181,6 +184,50 @@ public static class IccReader
 
     private static double[] Sample(Func<double, double> curve) =>
         [.. Enumerable.Range(0, IccWriter.CurveEntries).Select(i => curve((double)i / (IccWriter.CurveEntries - 1)))];
+
+    private static HardwareCalibration ReadHardware(ReadOnlySpan<byte> tag)
+    {
+        if (tag.Length < 36 || Signature(tag) != "MHC2")
+        {
+            throw new IccFormatException("Malformed 'MHC2' tag.");
+        }
+
+        var data = tag.ToArray();
+        int Int(int at) => at >= 0 && at <= data.Length - 4 ? BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(at)) : throw new IccFormatException("Malformed 'MHC2' tag.");
+        double Fixed(int at) => Int(at) / 65536.0;
+        var entries = Int(8);
+        if (entries is < 0 or 1 or > 4096)
+        {
+            throw new IccFormatException($"An 'MHC2' tag with {entries} entries per curve.");
+        }
+
+        // An offset of 0 (and a table of no entries) means: changes nothing.
+        ushort[] Curve(int channel)
+        {
+            var at = Int(24 + (4 * channel));
+            if (entries == 0 || at == 0)
+            {
+                return [.. VideoCardGamma.Identity[channel]];
+            }
+
+            var ramp = new ushort[VideoCardGamma.Entries];
+            for (var i = 0; i < ramp.Length; i++)
+            {
+                var position = (double)i / (ramp.Length - 1) * (entries - 1);
+                var lower = Math.Min((int)position, entries - 2);
+                var (a, b) = (Fixed(at + 8 + (4 * lower)), Fixed(at + 12 + (4 * lower)));
+                ramp[i] = (ushort)Math.Round(Math.Clamp(a + ((b - a) * (position - lower)), 0, 1) * 65535);
+            }
+
+            return ramp;
+        }
+
+        var m = Int(20);
+        var matrix = m == 0
+            ? Matrix3.Identity
+            : new Matrix3(Fixed(m), Fixed(m + 4), Fixed(m + 8), Fixed(m + 16), Fixed(m + 20), Fixed(m + 24), Fixed(m + 32), Fixed(m + 36), Fixed(m + 40));
+        return new HardwareCalibration(new VideoCardGamma(Curve(0), Curve(1), Curve(2)), matrix, Fixed(12), Fixed(16));
+    }
 
     private static VideoCardGamma ReadVcgt(ReadOnlySpan<byte> tag)
     {

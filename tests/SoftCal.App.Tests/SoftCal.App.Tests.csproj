@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <PackageReference Include="AwesomeAssertions" />
+    <!-- Reads the texts out of the source code, to check that every language has them. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

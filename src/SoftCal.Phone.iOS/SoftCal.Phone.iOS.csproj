@@ -30,7 +30,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SoftCal.Languages\SoftCal.Languages.csproj" />
     <ProjectReference Include="..\SoftCal.Remote\SoftCal.Remote.csproj" />
+  </ItemGroup>
+
+  <!-- Tr("text"): the text in the device's language. -->
+  <ItemGroup>
+    <Using Include="SoftCal.Languages.Texts" Static="true" />
   </ItemGroup>
 
 </Project>

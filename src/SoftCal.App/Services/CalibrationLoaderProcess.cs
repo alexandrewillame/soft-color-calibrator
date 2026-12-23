@@ -16,7 +16,7 @@ namespace SoftCal.App.Services;
 /// installed calibration's curves in the graphics card. It starts at sign-in from the current user's startup list
 /// (Task Manager › Startup apps; no administrator), checks every two seconds and puts the curves back whenever Windows
 /// or another program reset them, pauses while SoftCal measures or installs, and stops by itself once no calibration
-/// is installed. Windows' own loader rounds the curves to 8 bits and only loads them at sign-in and when a profile
+/// needs it (Windows applies hardware calibrations itself). Windows' own loader rounds the curves to 8 bits and only loads them at sign-in and when a profile
 /// changes. It polls rather than listening for display events: listening needs a window, and a window on a
 /// thread that is not pumping messages stalls Windows' broadcasts.
 /// </summary>
@@ -104,7 +104,7 @@ internal static class CalibrationLoaderProcess
     {
         try
         {
-            if (!IsRunning && StartsThisApp && CalibrationInstaller.All().Count > 0)
+            if (!IsRunning && StartsThisApp && CalibrationInstaller.ForLoader().Count > 0)
             {
                 Start();
             }
@@ -139,7 +139,7 @@ internal static class CalibrationLoaderProcess
             {
                 if (targets.Current() is not { } current)
                 {
-                    if (CalibrationInstaller.AnyRecordFiles())
+                    if (CalibrationInstaller.AnyUnread())
                     {
                         // A record being replaced, or unreadable for a moment: looked at again shortly.
                         if (stop.WaitOne(TimeSpan.FromSeconds(2)))
@@ -151,7 +151,7 @@ internal static class CalibrationLoaderProcess
                         continue;
                     }
 
-                    Log("No SoftCal calibration is installed any more: stopping.");
+                    Log("No installed calibration needs the loader any more: stopping.");
                     return 0;
                 }
 
@@ -243,10 +243,10 @@ internal static class CalibrationLoaderProcess
         private string _signature = string.Empty;
         private DateTime _mapped;
 
-        /// <summary>Null once no calibration is installed.</summary>
+        /// <summary>Null once no installed calibration needs the loader.</summary>
         public IReadOnlyList<KeptRamp>? Current()
         {
-            var records = CalibrationInstaller.All();
+            var records = CalibrationInstaller.ForLoader();
             if (records.Count == 0)
             {
                 return null;

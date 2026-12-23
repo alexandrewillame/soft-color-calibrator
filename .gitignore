@@ -1,14 +1,14 @@
 # Build output
 bin/
 obj/
-artifacts/
+dist/
 TestResults/
 out/
 *.binlog
 Backup/
 Screenshots/
 
-# App packages, as build-phone.bat and build-ios.sh leave them (releases are made in artifacts\release)
+# App packages, wherever they are (build.bat and build-ios.sh put them in dist)
 *.apk
 *.aab
 *.ipa

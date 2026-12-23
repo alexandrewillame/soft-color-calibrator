@@ -8,5 +8,9 @@
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-feature android:name="android.hardware.camera" android:required="true" />
-  <application android:label="SoftCal Camera" android:icon="@mipmap/appicon" android:allowBackup="false" android:supportsRtl="true" />
+  <application android:label="SoftCal Camera" android:icon="@mipmap/appicon" android:allowBackup="false" android:supportsRtl="true"
+               android:localeConfig="@xml/languages">
+    <!-- AdMob's id for this app (the project file sets it); without it the app would not start. -->
+    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${adMobAppId}" />
+  </application>
 </manifest>

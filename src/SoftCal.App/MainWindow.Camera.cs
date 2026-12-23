@@ -14,7 +14,7 @@ using SoftCal.Windows.Patches;
 
 namespace SoftCal.App;
 
-/// <summary>Step 2: the camera's live picture of the aiming area (a webcam's, or a connected phone's), shown as soon as
+/// <summary>Step 3: the camera's live picture of the aiming area (a webcam's, or a connected phone's), shown as soon as
 /// the step opens.</summary>
 public partial class MainWindow
 {
@@ -30,7 +30,7 @@ public partial class MainWindow
     /// the two steps instead of showing the desktop.</summary>
     private D3DPatchWindow? _aimWindow;
 
-    /// <summary>The camera chosen in step 2 (its stable id): chosen again when the step opens again.</summary>
+    /// <summary>The camera chosen in step 3 (its stable id): chosen again when the step opens again.</summary>
     private string? _cameraId;
     private bool _listingCameras;
 
@@ -63,7 +63,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is COMException or InvalidOperationException)
         {
             _cameras = [];
-            PreviewStatus.Text = "The cameras could not be listed: " + ex.Message;
+            PreviewStatus.Text = Tr("The cameras could not be listed: " + ex.Message);
         }
 
         var index = 0;
@@ -79,7 +79,7 @@ public partial class MainWindow
         _listingCameras = true;
         try
         {
-            CameraList.ItemsSource = Simulated ? new[] { "Simulator" } : _cameras.Select(c => c.FriendlyName).ToArray();
+            CameraList.ItemsSource = Simulated ? new[] { Tr("Simulator") } : _cameras.Select(c => c.FriendlyName).ToArray();
             CameraList.SelectedIndex = index;
         }
         finally
@@ -118,7 +118,7 @@ public partial class MainWindow
         {
             PreviewImage.Source = null;
             PreviewLevel.Clear();
-            PreviewStatus.Text = "Simulator: there is no camera to show.";
+            PreviewStatus.Text = Tr("Simulator: there is no camera to show.");
             return;
         }
 
@@ -131,7 +131,7 @@ public partial class MainWindow
             {
                 PreviewImage.Source = null;
                 PreviewLevel.Clear();
-                PreviewStatus.Text = "Connect the phone (on the right) to see its camera.";
+                PreviewStatus.Text = Tr("Connect the phone (on the right) to see its camera.");
                 return;
             }
 
@@ -148,7 +148,7 @@ public partial class MainWindow
             {
                 PreviewImage.Source = null;
                 PreviewLevel.Clear();
-                PreviewStatus.Text = _cameras.Count == 0 ? "No USB camera found: plug one in, or choose Phone." : "Choose a camera.";
+                PreviewStatus.Text = Tr(_cameras.Count == 0 ? "No USB camera found: plug one in, or choose Phone." : "Choose a camera.");
                 return;
             }
 
@@ -162,7 +162,7 @@ public partial class MainWindow
 
         if (SelectedMonitor is not { } monitor)
         {
-            PreviewStatus.Text = "Choose a display first.";
+            PreviewStatus.Text = Tr("Choose a display first.");
             return;
         }
 
@@ -170,7 +170,7 @@ public partial class MainWindow
         {
             PreviewImage.Source = null;
             PreviewLevel.Clear();
-            PreviewStatus.Text = SecondScreenNeeded;
+            PreviewStatus.Text = Tr(SecondScreenNeeded);
             return;
         }
 
@@ -178,7 +178,7 @@ public partial class MainWindow
         StepAside(null);
         var cts = new CancellationTokenSource();
         _preview = cts;
-        PreviewStatus.Text = opening;
+        PreviewStatus.Text = Tr(opening);
         var task = _previewTask = PreviewAsync(open, monitor, cts.Token);
         try
         {
@@ -188,7 +188,7 @@ public partial class MainWindow
         {
             if (ReferenceEquals(_preview, cts))
             {
-                PreviewStatus.Text = "Camera view closed.";
+                PreviewStatus.Text = Tr("Camera view closed.");
             }
         }
 #pragma warning disable CA1031 // An async void handler must never let an error crash the app; it is shown (and logged when unexpected).
@@ -202,7 +202,7 @@ public partial class MainWindow
 
             if (ReferenceEquals(_preview, cts))
             {
-                PreviewStatus.Text = "The camera view stopped: " + ex.Message;
+                PreviewStatus.Text = Tr("The camera view stopped: " + ex.Message);
             }
         }
         finally
@@ -355,7 +355,7 @@ public partial class MainWindow
 
         PreviewImage.Source = null;
         PreviewLevel.Clear();
-        PreviewStatus.Text = message + " Trying again…";
+        PreviewStatus.Text = Tr(message) + " " + Tr("Trying again…");
     }
 
     /// <summary>Shows the camera's picture and says whether it rests on the aiming area and looks straight at the screen
@@ -370,7 +370,7 @@ public partial class MainWindow
 
         PreviewImage.Source = bitmap;
         PreviewLevel.Show(bitmap.PixelWidth, bitmap.PixelHeight, view);
-        PreviewStatus.Text = PlacementText(view);
+        PreviewStatus.Text = Tr(PlacementText(view));
     }
 
     /// <summary>The camera's placement in words, for the camera step and the camera moves of a measurement (the level

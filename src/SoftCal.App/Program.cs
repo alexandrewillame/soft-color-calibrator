@@ -1,4 +1,5 @@
 using SoftCal.App.Services;
+using SoftCal.Languages;
 using SoftCal.Windows.Elevation;
 using SoftCal.Windows.Safety;
 
@@ -41,6 +42,7 @@ internal static class Program
         // An installed calibration's loader runs again if a rebuild (or the user) stopped it.
         CalibrationLoaderProcess.EnsureRunning();
 
+        Texts.Use(LanguageChoice.Load());
         var app = new App();
         app.InitializeComponent();
 
@@ -59,8 +61,8 @@ internal static class Program
             showing = true;
             try
             {
-                System.Windows.MessageBox.Show(
-                    $"Something went wrong: {e.Exception.Message}{Environment.NewLine}{Environment.NewLine}The details are in {log}.",
+                MessageBox.Show(
+                    Tr($"Something went wrong: {e.Exception.Message}{Environment.NewLine}{Environment.NewLine}The details are in {log}."),
                     "Soft Color Calibrator",
                     System.Windows.MessageBoxButton.OK,
                     System.Windows.MessageBoxImage.Error);

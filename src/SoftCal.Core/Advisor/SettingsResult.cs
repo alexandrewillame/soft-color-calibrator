@@ -179,7 +179,7 @@ public static class SettingsResult
         var value = color is { Red: { } r, Green: { } g, Blue: { } b } ? F($"{r} / {g} / {b}") : color.Preset;
         if (!string.IsNullOrWhiteSpace(value))
         {
-            yield return new SettingRow(ColorRow, value, value, SettingAction.Keep, "Not measured: choose a screen to match in step 1 to have the white checked.");
+            yield return new SettingRow(ColorRow, value, value, SettingAction.Keep, "Not measured: choose a screen to match in step 2 to have the white checked.");
         }
     }
 

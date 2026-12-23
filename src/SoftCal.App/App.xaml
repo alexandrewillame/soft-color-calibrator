@@ -19,6 +19,7 @@
     <SolidColorBrush x:Key="WarnBrush" Color="#F2B24C" />
     <SolidColorBrush x:Key="WarnSoftBrush" Color="#3A2F18" />
     <SolidColorBrush x:Key="BadBrush" Color="#F0645A" />
+    <SolidColorBrush x:Key="BadSoftBrush" Color="#3D1A1C" />
 
     <!-- Text -->
     <Style x:Key="StepTitle" TargetType="TextBlock">
@@ -79,7 +80,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="10,0,0,0" />
     </Style>
-    <!-- The icon before a side's title in step 1 (the profile, the monitor). -->
+    <!-- The icon before a side's title in step 2 (the profile, the monitor). -->
     <Style x:Key="SideIcon" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
       <Setter Property="FontSize" Value="16" />
@@ -87,7 +88,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
-    <!-- A profile's value beside the monitor's (step 1); those that differ are highlighted. -->
+    <!-- A profile's value beside the monitor's (step 2); those that differ are highlighted. -->
     <Style x:Key="ProfileValue" TargetType="TextBlock">
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TextWrapping" Value="Wrap" />
@@ -99,6 +100,28 @@
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="Padding" Value="20" />
       <Setter Property="Margin" Value="0,0,0,16" />
+    </Style>
+
+    <!-- What to do on a page, at its top: the one thing to read. -->
+    <Style x:Key="GuideCard" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="Margin" Value="0,4,0,16" />
+    </Style>
+    <Style x:Key="GuideIcon" TargetType="TextBlock">
+      <Setter Property="Text" Value="&#xE82F;" />
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,14,0" />
+    </Style>
+    <Style x:Key="GuideText" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="14.5" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
     </Style>
 
     <!-- Inputs -->
@@ -219,7 +242,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="10,9" Margin="0,2">
+            <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="10,7" Margin="0,1">
               <DockPanel>
                 <Border x:Name="Num" Width="26" Height="26" CornerRadius="13" BorderThickness="1.5"
                         BorderBrush="{StaticResource TextDimBrush}" Margin="0,0,12,0">

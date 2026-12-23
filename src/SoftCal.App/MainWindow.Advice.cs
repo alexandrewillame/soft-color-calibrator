@@ -15,7 +15,7 @@ using SoftCal.Windows.Displays;
 
 namespace SoftCal.App;
 
-/// <summary>Steps 3 and 4: one measurement for the monitor settings (the advisor, with the user or DDC/CI carrying out
+/// <summary>Steps 4 and 5: one measurement for the monitor settings (the advisor, with the user or DDC/CI carrying out
 /// any change), then the before/after table.</summary>
 public partial class MainWindow
 {
@@ -50,7 +50,7 @@ public partial class MainWindow
     private int _phaseCount;
     private double _shownProgress;
 
-    /// <summary>The result of the last run, as shown in step 4.</summary>
+    /// <summary>The result of the last run, as shown in step 5.</summary>
     internal sealed record SettingsOutcome(IReadOnlyList<SettingRow> Rows, IReadOnlyList<string> Limits);
 
     private void PrepareAdvice()
@@ -65,12 +65,13 @@ public partial class MainWindow
             if (_result is null)
             {
                 MeasureProgress.Value = 0;
+                MeasureProgress.Visibility = Visibility.Collapsed;
             }
 
-            MeasurePhaseText.Text = !ready
-                ? "Enter Brightness and Contrast in step 1 first."
+            MeasurePhaseText.Text = Tr(!ready
+                ? "Enter Brightness and Contrast in step 2 first."
                 : BlockedHere ? "Turn off what is shown above, then Start."
-                : _runEnding ?? (_result is null ? "Ready when you are." : "Measured. Next shows the result; Start measures once more.");
+                : _runEnding ?? (_result is null ? "Ready when you are." : "Measured. Next shows the result; Start measures once more."));
         }
 
         UpdateNavigation();
@@ -109,7 +110,7 @@ public partial class MainWindow
             SelectedMonitor,
             MeasuringWebcam,
             Simulated,
-            TnPanelCheck.IsChecked == true,
+            SelectedPanel,
             CurrentProfileName,
             Reference: reference,
             ReferenceName: referenceName,
@@ -140,7 +141,7 @@ public partial class MainWindow
                 new Progress<AdvisorStep>(step =>
                 {
                     var meter = AdvisorMeter.Describe(step.Readings);
-                    MeterText.Text = string.Join(Environment.NewLine, meter);
+                    MeterText.Text = string.Join(Environment.NewLine, meter.Select(Tr));
                     transcript.Add(new AdviceRecord(DateTimeOffset.Now, step.Advice, step.ReportedValue, meter, AdviceRecord.Raw(step.Readings)));
                 }),
                 new Progress<MeasurePhase>(phase => StartPhase(phase.Name, phase.Seconds)),
@@ -165,7 +166,7 @@ public partial class MainWindow
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        Log($"The new values could not be saved ({ex.Message}): type them in step 1 before measuring again.");
+                        Log($"The new values could not be saved ({ex.Message}): type them in step 2 before measuring again.");
                     }
                 }
 
@@ -174,7 +175,7 @@ public partial class MainWindow
             }
             else
             {
-                EndProgress("Stopped. If you changed the monitor's menu, update step 1 before measuring again.", complete: false);
+                EndProgress("Stopped. If you changed the monitor's menu, update step 2 before measuring again.", complete: false);
             }
         }
         catch (OperationCanceledException)
@@ -199,7 +200,7 @@ public partial class MainWindow
             _pendingFix?.TrySetResult(false);
             _pendingGains?.TrySetResult(new GainsAnswer(false, null));
             StepBack();
-            ResultSavedText.Text = SaveTranscript(started, setup, transcript, white, request);
+            ResultSavedText.Text = Tr(SaveTranscript(started, setup, transcript, white, request));
             AdvicePanel.Visibility = Visibility.Collapsed;
             advising.Dispose();
             if (ReferenceEquals(_advising, advising))
@@ -234,7 +235,7 @@ public partial class MainWindow
                 break;
             case AdviceKind.Change:
             case AdviceKind.Fix:
-                WaitPhase("Waiting for you: " + advice.Topic.ToLower(CultureInfo.CurrentCulture));
+                WaitPhase(advice.Topic);
                 break;
         }
     }
@@ -248,7 +249,7 @@ public partial class MainWindow
     /// the last such reading.</summary>
     private void ShowMeasureAlert(string text)
     {
-        MeasureAlertText.Text = text;
+        MeasureAlertText.Text = Tr(text);
         MeasureAlertText.Visibility = Visibility.Visible;
         _alertTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(12), DispatcherPriority.Background, (_, _) =>
         {
@@ -266,7 +267,8 @@ public partial class MainWindow
         MeasureAlertText.Visibility = Visibility.Collapsed;
         (_plannedSeconds, _doneSeconds, _phaseCount, _shownProgress, _phaseName) = (UsualRunSeconds, 0, 0, 0, null);
         MeasureProgress.Value = 0;
-        MeasurePhaseText.Text = "Starting…";
+        MeasureProgress.Visibility = Visibility.Visible;
+        MeasurePhaseText.Text = Tr("Starting…");
         _phaseTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => ShowProgress(), Dispatcher);
         _phaseTimer.Start();
     }
@@ -285,11 +287,12 @@ public partial class MainWindow
             _plannedSeconds += seconds;
         }
 
-        (_phaseName, _phaseSeconds, _phaseStarted) = (name, seconds, DateTime.Now);
+        (_phaseName, _phaseSeconds, _phaseStarted) = (Tr(name), seconds, DateTime.Now);
         ShowProgress();
     }
 
-    private void WaitPhase(string text)
+    /// <summary>The run waits for the user to deal with <paramref name="topic"/> (an advice's).</summary>
+    private void WaitPhase(string topic)
     {
         if (_phaseName is not null)
         {
@@ -297,7 +300,7 @@ public partial class MainWindow
         }
 
         _phaseName = null;
-        MeasurePhaseText.Text = text;
+        MeasurePhaseText.Text = TrFormat("Waiting for you: {0}", Lower(Tr(topic)));
     }
 
     private void ShowProgress()
@@ -313,8 +316,8 @@ public partial class MainWindow
         MeasureProgress.Value = 100 * _shownProgress;
         var left = _plannedSeconds - _doneSeconds - elapsed;
         MeasurePhaseText.Text = left > 1.5
-            ? string.Create(CultureInfo.CurrentCulture, $"{_phaseName} · about {Math.Ceiling(left):0} s left")
-            : $"{_phaseName} · almost done";
+            ? TrFormat("{0} · about {1} s left", _phaseName, Math.Ceiling(left).ToString("0", CultureInfo.CurrentCulture))
+            : TrFormat("{0} · almost done", _phaseName);
     }
 
     /// <summary>How the run ended, in the step and in the log; an unfinished run's ending stays shown (see
@@ -328,7 +331,7 @@ public partial class MainWindow
             MeasureProgress.Value = 100;
         }
 
-        MeasurePhaseText.Text = text;
+        MeasurePhaseText.Text = Tr(text);
         _runEnding = complete ? null : text;
         AdviceLog.AppendText(text + Environment.NewLine);
         AdviceLog.ScrollToEnd();
@@ -338,7 +341,7 @@ public partial class MainWindow
     /// Above it, what was measured, with which camera, and when.</summary>
     private void ShowResult(AdvisorSetup setup, AdvisorOutcome outcome, MeasurementRequest request, DateTimeOffset started)
     {
-        ResultMeasuredText.Text = MeasuredWith(request, started);
+        ResultMeasuredText.Text = Tr(MeasuredWith(request, started));
         var rows = SettingsResult.Rows(setup.Profile, setup.Settings, outcome.Settings, outcome.BrightnessSetsBacklight, outcome.FinalReadings?.Steps, setup.Color, outcome.White);
         var limits = outcome.Notes?.ToList() ?? [];
         _result = new SettingsOutcome(rows, limits);
@@ -352,26 +355,30 @@ public partial class MainWindow
         var card = (Brush)FindResource("CardHoverBrush");
         ResultRows.ItemsSource = rows.Select(r => r.Action switch
         {
-            SettingAction.Changed => new ResultRowView(r.Setting, r.Before, r.After, r.Why, "Changed ✓", goodSoft, good, good),
-            SettingAction.ChangeInMenu => new ResultRowView(r.Setting, r.Before, r.After, r.Why, "Change in the menu", accentSoft, accent, accent),
-            _ => new ResultRowView(r.Setting, r.Before, r.After, r.Why, "Keep", card, dim, text),
+            SettingAction.Changed => Row(r, "Changed ✓", goodSoft, good, good),
+            SettingAction.ChangeInMenu => Row(r, "Change in the menu", accentSoft, accent, accent),
+            _ => Row(r, "Keep", card, dim, text),
         }).ToList();
 
-        static string Count(int n) => n == 1 ? "1 setting" : string.Create(CultureInfo.CurrentCulture, $"{n} settings");
+        static ResultRowView Row(SettingRow r, string tag, Brush tagBackground, Brush tagForeground, Brush afterBrush) =>
+            new(Tr(r.Setting), Tr(r.Before), Tr(r.After), Tr(r.Why), Tr(tag), tagBackground, tagForeground, afterBrush);
         var changed = rows.Count(r => r.Action == SettingAction.Changed);
         var inMenu = rows.Count(r => r.Action == SettingAction.ChangeInMenu);
-        ResultHeadline.Text = (changed, inMenu) switch
+        ResultHeadline.Text = Tr((changed, inMenu) switch
         {
             (0, 0) when limits.Count > 0 => "Nothing to change: no setting does better (see below).",
             (0, 0) => "Nothing to change: your settings are already right.",
-            (_, 0) => $"Done: {Count(changed)} changed during the measurement.",
-            (0, _) => $"Change {Count(inMenu)} in the monitor's menu.",
-            _ => $"{Count(changed)} changed, and {Count(inMenu)} to change in the menu.",
-        };
-        ResultSubline.Text = inMenu > 0
+            (1, 0) => "Done: 1 setting changed during the measurement.",
+            (_, 0) => $"Done: {changed} settings changed during the measurement.",
+            (0, 1) => "Change 1 setting in the monitor's menu.",
+            (0, _) => $"Change {inMenu} settings in the monitor's menu.",
+            _ => $"Settings changed: {changed}. Still to change in the menu: {inMenu}.",
+        });
+        ResultSubline.Text = Tr(inMenu > 0 && !Simulated
             ? "Set the values in the After column in the monitor's own menu."
-            : changed > 0 ? "The new values are set on the monitor now." : "Keep the monitor as it is.";
-        ResultLimits.ItemsSource = limits;
+            : Simulated ? "This was a demonstration: nothing changed on your monitor. After a real measurement, this page shows what changed and why."
+            : changed > 0 ? "The new values are set on the monitor now." : "Keep the monitor as it is.");
+        ResultLimits.ItemsSource = limits.Select(Tr).ToList();
         ResultLimitsCard.Visibility = limits.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -449,7 +456,7 @@ public partial class MainWindow
                     int.TryParse(box.Text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out var v) && v <= 255 ? v : null;
                 if (Read(AdviceRedBox) is not { } r || Read(AdviceGreenBox) is not { } g || Read(AdviceBlueBox) is not { } b)
                 {
-                    MessageBox.Show(this, "Type the Red, Green and Blue values the monitor shows now.", Title);
+                    MessageBox.Show(this, Tr("Type the Red, Green and Blue values the monitor shows now."), Title);
                     return;
                 }
 
@@ -482,7 +489,7 @@ public partial class MainWindow
         }
         else if (!int.TryParse(AdviceValueBox.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out value))
         {
-            MessageBox.Show(this, $"Type the {control.Name} value the monitor shows now.", Title);
+            MessageBox.Show(this, Tr($"Type the {control.Name} value the monitor shows now."), Title);
             return;
         }
 
@@ -520,12 +527,12 @@ public partial class MainWindow
         (_pendingControl, _pendingChange, _pendingFix, _pendingGains, _pendingAdvice) = (control, pending, null, null, advice);
         AdviceGainsPanel.Visibility = Visibility.Collapsed;
         AdviceCameraPanel.Visibility = Visibility.Collapsed;
-        AdviceTopic.Text = advice.Topic;
-        AdviceText.Text = advice.Message + (canSetForMe
-            ? " Change it in the monitor's menu, close the menu and click Done; or click 'Set it for me'."
-            : " Change it in the monitor's menu, close the menu, then click Done.");
+        AdviceTopic.Text = Tr(advice.Topic);
+        AdviceText.Text = Tr(advice.Message) + " " + Tr(canSetForMe
+            ? "Change it in the monitor's menu, close the menu and click Done; or click 'Set it for me'."
+            : "Change it in the monitor's menu, close the menu, then click Done.");
         AdviceSetForMeButton.Visibility = canSetForMe ? Visibility.Visible : Visibility.Collapsed;
-        AdviceValueLabel.Text = $"{control.Name} now set to:";
+        AdviceValueLabel.Text = Tr($"{control.Name} now set to:");
         AdviceValueLabel.Visibility = Visibility.Visible;
         AdviceValueBox.Visibility = control.IsPreset ? Visibility.Collapsed : Visibility.Visible;
         AdvicePresetBox.Visibility = control.IsPreset ? Visibility.Visible : Visibility.Collapsed;
@@ -543,7 +550,7 @@ public partial class MainWindow
         AdvicePanel.Visibility = Visibility.Visible;
         AdviceDoneButton.Focus();
         RevealPrompt();
-        WaitPhase("Waiting for you: " + advice.Topic.ToLower(CultureInfo.CurrentCulture));
+        WaitPhase(advice.Topic);
     }
 
     private void ShowFix(Advice advice, TaskCompletionSource<bool> pending)
@@ -558,10 +565,10 @@ public partial class MainWindow
         {
             AdviceCameraImage.Source = null;
             AdviceCameraLevel.Clear();
-            AdviceCameraStatus.Text = Simulated ? "Simulator: there is no camera view." : "Starting the camera view…";
+            AdviceCameraStatus.Text = Tr(Simulated ? "Simulator: there is no camera view." : "Starting the camera view…");
         }
-        AdviceTopic.Text = advice.Topic;
-        AdviceText.Text = advice.Message;
+        AdviceTopic.Text = Tr(advice.Topic);
+        AdviceText.Text = Tr(advice.Message);
         AdviceSetForMeButton.Visibility = Visibility.Collapsed;
         AdviceValueLabel.Visibility = Visibility.Collapsed;
         AdviceValueBox.Visibility = Visibility.Collapsed;
@@ -569,7 +576,7 @@ public partial class MainWindow
         AdvicePanel.Visibility = Visibility.Visible;
         AdviceDoneButton.Focus();
         RevealPrompt();
-        WaitPhase("Waiting for you: " + advice.Topic.ToLower(CultureInfo.CurrentCulture));
+        WaitPhase(advice.Topic);
     }
 
     /// <summary>A red/green/blue step of the white match: the advice, and the three values when they are asked for
@@ -578,12 +585,12 @@ public partial class MainWindow
     {
         (_pendingControl, _pendingChange, _pendingFix, _pendingGains, _pendingAdvice, _gainsAsked) = (null, null, null, pending, advice, showValues);
         AdviceCameraPanel.Visibility = Visibility.Collapsed;
-        AdviceTopic.Text = advice.Topic;
-        AdviceText.Text = advice.Message;
+        AdviceTopic.Text = Tr(advice.Topic);
+        AdviceText.Text = Tr(advice.Message);
         AdviceSetForMeButton.Visibility = Visibility.Collapsed;
         AdviceValueBox.Visibility = Visibility.Collapsed;
         AdvicePresetBox.Visibility = Visibility.Collapsed;
-        AdviceValueLabel.Text = "Now set to:";
+        AdviceValueLabel.Text = Tr("Now set to:");
         AdviceValueLabel.Visibility = showValues ? Visibility.Visible : Visibility.Collapsed;
         AdviceGainsPanel.Visibility = showValues ? Visibility.Visible : Visibility.Collapsed;
         string Text(int? v) => v?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
@@ -592,7 +599,7 @@ public partial class MainWindow
         AdvicePanel.Visibility = Visibility.Visible;
         AdviceDoneButton.Focus();
         RevealPrompt();
-        WaitPhase("Waiting for you: " + advice.Topic.ToLower(CultureInfo.CurrentCulture));
+        WaitPhase(advice.Topic);
     }
 
     /// <summary>The camera's latest picture during a camera move, while its prompt is up.</summary>
@@ -605,7 +612,7 @@ public partial class MainWindow
 
         AdviceCameraImage.Source = bitmap;
         AdviceCameraLevel.Show(bitmap.PixelWidth, bitmap.PixelHeight, view);
-        AdviceCameraStatus.Text = PlacementText(view);
+        AdviceCameraStatus.Text = Tr(PlacementText(view));
     }
 
     /// <summary>The measured screen is covered by a patch window while the camera rests on it (the camera step, a run):

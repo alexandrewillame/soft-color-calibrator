@@ -3,7 +3,7 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
 
   <!-- An Android build creates and deletes thousands of files: they stay out of the synced folder, whose sync client
-       locks them (the build then fails with "access denied"). build-phone.bat copies the finished app back here. -->
+       locks them (the build then fails with "access denied"). build.bat copies the finished app to dist. -->
   <PropertyGroup>
     <SoftCalPhoneBuild>$(USERPROFILE)\Android\build\SoftCal.Phone\</SoftCalPhoneBuild>
     <BaseIntermediateOutputPath>$(SoftCalPhoneBuild)obj\</BaseIntermediateOutputPath>

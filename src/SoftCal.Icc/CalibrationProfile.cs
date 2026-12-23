@@ -21,6 +21,34 @@ public static class CalibrationProfile
         return IccProfile.ForDisplay(description, primaries, tone, vcgt, createdUtc);
     }
 
+    /// <summary>
+    /// The same calibration for Windows 11's hardware calibration: the curves in 'MHC2' and none in 'vcgt', so they are
+    /// never applied twice. With <paramref name="keepToSrgb"/>, sRGB colors are shown as sRGB on a wide-gamut display,
+    /// and the profile says so (its primaries come from the display's own data, not from the camera).
+    /// </summary>
+    public static IccProfile CreateHardware(
+        string description,
+        RgbPrimaries primaries,
+        DisplayMeasurement measuredWithCurves,
+        CalibrationCurves curves,
+        bool keepToSrgb,
+        double minNits,
+        double peakNits,
+        DateTime createdUtc)
+    {
+        ArgumentNullException.ThrowIfNull(primaries);
+        ArgumentNullException.ThrowIfNull(curves);
+        var shown = keepToSrgb ? HardwareCalibration.SrgbAsShownBy(primaries) : primaries;
+        return Create(description, shown, measuredWithCurves, null, createdUtc) with
+        {
+            Hardware = new HardwareCalibration(
+                new VideoCardGamma(curves.Ramp(0), curves.Ramp(1), curves.Ramp(2)),
+                keepToSrgb ? HardwareCalibration.SrgbOn(primaries) : Matrix3.Identity,
+                minNits,
+                peakNits),
+        };
+    }
+
     /// <summary>"SoftCal ZOWIE XL LCD Desk 2026-10-17 2115.icc" (display, SoftCal profile, time): unique per run, so
     /// installing never overwrites.</summary>
     public static string FileName(string displayName, string? profile, DateTime local)

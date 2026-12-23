@@ -84,6 +84,12 @@ public sealed class OsdAdvisorTests(ITestOutputHelper output)
         var steps = await new AdvisorLoop(new AdvisorProbe(rig), advisor, user, profile).RunAsync(settings, null, null, Token);
         foreach (var step in steps)
         {
+            ShownTexts.ShouldBeTranslated(step.Advice.Topic, step.Advice.Kind switch
+            {
+                AdviceKind.Done => null, // For the log.
+                AdviceKind.Measure => step.Advice.Message.TrimEnd('.'),
+                _ => step.Advice.Message,
+            });
             output.WriteLine($"{step.Advice.Kind,-8} {step.Advice.Topic,-20} {step.Advice.Message}{(step.ReportedValue is { } v ? $"  [reported {v}]" : string.Empty)}");
         }
 

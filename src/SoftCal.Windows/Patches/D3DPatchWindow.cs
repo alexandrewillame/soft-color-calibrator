@@ -31,6 +31,11 @@ public sealed record PatchWindowOptions
     /// pointer) or the patch missing from it, so readings taken meanwhile are taken again (<see cref="IPatchWatch"/>).
     /// Measurements turn it on; the camera's placement view does not need it.</summary>
     public bool WatchForCover { get; init; }
+
+    /// <summary>For a screen that dims itself when much of it is bright (OLED): the gray around each patch keeps the
+    /// screen's total light the same (<see cref="SoftCal.Core.Measurement.ConstantLight"/>). Patches with a layout of
+    /// their own, and the placement target, stay as they are.</summary>
+    public bool ConstantLight { get; init; }
 }
 
 /// <summary>How the display time of a patch was obtained.</summary>
@@ -463,9 +468,27 @@ public sealed class D3DPatchWindow : IPatchPresenter, IPatchWatch, IDisposable
         _pixels = new byte[Width * Height * 4];
     }
 
+    /// <summary>Where <paramref name="patch"/> sits and what surrounds it.</summary>
+    private PatchLayout LayoutOf(PatchSpec patch)
+    {
+        if (patch.Layout is { } own)
+        {
+            return own;
+        }
+
+        var layout = _options.DefaultLayout;
+        if (!_options.ConstantLight || patch is PlacementTargetPatch)
+        {
+            return layout;
+        }
+
+        var rect = PatchRasterizer.Rect(layout, Width, Height);
+        return layout with { Surround = ConstantLight.Surround(patch, (double)rect.Width * rect.Height / ((double)Width * Height)) };
+    }
+
     private void Upload(PatchSpec patch)
     {
-        PatchRasterizer.Render(patch, Width, Height, _pixels, _options.DefaultLayout);
+        PatchRasterizer.Render(patch, Width, Height, _pixels, LayoutOf(patch));
         _context!.UpdateSubresource(new ReadOnlySpan<byte>(_pixels), _patchTexture!, 0, (uint)(Width * 4), 0, null);
         _current = patch;
         if (_watch is { } watch)
@@ -623,7 +646,7 @@ public sealed class D3DPatchWindow : IPatchPresenter, IPatchWatch, IDisposable
                     }
 
                     _context.CopyResource(_stagingTexture, texture);
-                    var layout = _current.Layout ?? _options.DefaultLayout;
+                    var layout = LayoutOf(_current);
                     var rect = PatchRasterizer.Rect(layout, Width, Height);
                     var pointer = info.PointerPosition;
                     var pointerOverPatch = pointer.Visible && rect.Contains(pointer.Position.X, pointer.Position.Y);
