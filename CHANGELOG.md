@@ -7,12 +7,14 @@ apps share one version number. The newest version comes first.
 
 ### Soft Color Calibrator (Windows 11)
 
-- **Before you start**, a new first step: a checklist of what disturbs a measurement, with buttons to the right Windows
-  settings. **Put things back**, a new last step, helps you turn them on again.
+- **Before you start**, a new first step: SoftCal shows what is on in Windows and disturbs a measurement (Night light,
+  color filters, the NVIDIA overlay…), with a button to its settings. **Finish**, a new last step, helps you turn it back on.
+- The window opens maximized.
 - Clearer steps: each page says what to do next, and profiles are optional. When the monitor and the profile differ,
   **Next** asks which settings to start from.
-- The simulator shows a red frame and says that nothing is measured or changed. It no longer gets stuck on
-  **Your monitor**.
+- **Next** is grayed out while something is missing; its tooltip says what.
+- The simulator is now called **Demo mode**. It shows a red frame and says that nothing is measured or changed, and no
+  longer gets stuck on **Your monitor**.
 - OLED screens: choose **OLED** as the panel type, and SoftCal keeps the light of the whole screen the same during the
   measurement, so that the screen's automatic dimming does not disturb it.
 - Windows calibration file: Windows 11's hardware calibration, optional and experimental. Windows then applies the

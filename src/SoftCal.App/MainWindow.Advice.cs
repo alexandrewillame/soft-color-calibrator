@@ -389,7 +389,7 @@ public partial class MainWindow
         var data = request.Phone is { Capabilities.Raw: true } ? ", raw sensor data" : string.Empty;
         var camera = request.CameraName is { Length: > 0 } name && !request.Simulated ? $"the {request.CameraKind} ({name}{data})" : $"the {request.CameraKind}";
         var mode = request.Profile is { Length: > 0 } profile ? $"profile \u201C{profile}\u201D" : "no profile";
-        var display = request.Simulated ? "simulated display" : request.Monitor?.FriendlyName ?? request.Monitor?.DeviceName ?? "display";
+        var display = request.Simulated ? "demo display" : request.Monitor?.FriendlyName ?? request.Monitor?.DeviceName ?? "display";
         return string.Create(CultureInfo.CurrentCulture, $"Measured with {camera}  ·  {mode}  ·  {display}  ·  {started.LocalDateTime:g}");
     }
 
@@ -565,7 +565,7 @@ public partial class MainWindow
         {
             AdviceCameraImage.Source = null;
             AdviceCameraLevel.Clear();
-            AdviceCameraStatus.Text = Tr(Simulated ? "Simulator: there is no camera view." : "Starting the camera view…");
+            AdviceCameraStatus.Text = Tr(Simulated ? "Demo mode: there is no camera view." : "Starting the camera view…");
         }
         AdviceTopic.Text = Tr(advice.Topic);
         AdviceText.Text = Tr(advice.Message);

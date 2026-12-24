@@ -69,7 +69,7 @@ public partial class MainWindow
         return false;
     }
 
-    private string CalibratedDisplayName => Simulated ? "Simulated display" : SelectedMonitor?.FriendlyName ?? SelectedMonitor?.DeviceName ?? "display";
+    private string CalibratedDisplayName => Simulated ? "Demo display" : SelectedMonitor?.FriendlyName ?? SelectedMonitor?.DeviceName ?? "display";
 
     private string? InstallKey => Simulated ? null : SelectedDisplayKey ?? SelectedMonitor?.DeviceName;
 
@@ -97,12 +97,12 @@ public partial class MainWindow
         if (_calibration is not null && _calibrationFor != CalibrationIdentity)
         {
             DiscardCalibration();
-            Log("The curves created earlier were for another display, profile or the simulator, so they were dropped.");
+            Log("The curves created earlier were for another display, profile or the demo mode, so they were dropped.");
         }
 
         var reusable = Reusable(CalibrationRequest());
         CalibrationBaseText.Text = Tr(Simulated
-            ? "Simulator: a demo display; nothing on this PC changes."
+            ? "Demo mode: nothing on this PC changes."
             : !CameraPlaced
                 ? "Place the camera (step 3) to create or verify. Check and Remove work without it."
             : reusable is { } last
@@ -275,7 +275,7 @@ public partial class MainWindow
         if (_calibrationFor != CalibrationIdentity)
         {
             DiscardCalibration();
-            Log("Not installed: these curves were made for another display, profile or the simulator. Create them again for this one.");
+            Log("Not installed: these curves were made for another display, profile or the demo mode. Create them again for this one.");
             return;
         }
 
@@ -292,7 +292,7 @@ public partial class MainWindow
                 Directory.CreateDirectory(CalibrationInstaller.ProfilesFolder);
                 var path = System.IO.Path.Combine(CalibrationInstaller.ProfilesFolder, fileName);
                 File.WriteAllBytes(path, IccWriter.Write(profile));
-                Log($"Simulator: the color profile was written to {path}, not installed.");
+                Log($"Demo mode: the color profile was written to {path}, not installed.");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -749,7 +749,7 @@ public partial class MainWindow
         var record = InstallKey is { } key ? CalibrationInstaller.Current(key) : null;
         var owner = record is null ? null : OwnerOf(record);
         InstalledText.Text = Simulated
-            ? Tr("Simulator: nothing is installed on this PC.")
+            ? Tr("Demo mode: nothing is installed on this PC.")
             : record is null
                 ? Tr("No SoftCal calibration installed.")
                 : TrFormat(

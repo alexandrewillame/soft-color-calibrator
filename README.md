@@ -93,8 +93,8 @@ measurement out of comparisons, so the camera's own colors and response never en
 
 Measuring takes about 2 to 3 minutes. SoftCal guides you through six steps:
 
-1. **Before you start:** a checklist of what disturbs a measurement (Night light, automatic picture modes, a cold
-   monitor…), with buttons that open the right Windows settings.
+1. **Before you start:** SoftCal shows what is on in Windows and disturbs a measurement, such as Night light, with a
+   button to its settings, and what to check on the monitor and in the room.
 2. **Your monitor:** choose the monitor and, in **Match its white to**, optionally the reference screen. Check its
    settings, read over DDC/CI or copied from its menu.
 3. **Camera:** rest the camera, in its paper tube, flat against the screen. A live view shows when it is on the
@@ -112,7 +112,7 @@ Measuring takes about 2 to 3 minutes. SoftCal guides you through six steps:
      those settings.
 5. **Result:** every setting before and after, with the reason, and what the settings could not fix (for example
    shadows that no setting lifts). The new values are already on the monitor.
-6. **Put things back:** the same checklist, to turn on again what you had turned off.
+6. **Finish:** turn Night light and the like back on. The new color settings stay.
 
 The white ends up as correct as the reference: a laptop, or a monitor in its sRGB or 6500 K mode, makes a good one.
 Without a reference, the result's color row says "Not measured".
@@ -132,7 +132,7 @@ Under **Advanced** in the app's menu:
   applies the curves instead of the loader, where the graphics driver offers it.
 - **Profiles:** save the monitor's settings for day, night or games and load them back onto the monitor with one
   button.
-- **Simulator:** try the whole app without a camera, on a pretend monitor. Nothing is measured and none of your settings
+- **Demo mode** (Advanced › Demo mode): try the whole app without a camera, on a pretend monitor. Nothing is measured and none of your settings
   change; a red frame shows that it is on.
 
 **Languages:** English, العربية, Deutsch, Español, Français, 日本語, 한국어, Português (Brasil), Русский, Türkçe and
@@ -153,7 +153,7 @@ wrong? [Correct a translation or add a language](CONTRIBUTING.md#translations).
   </tr>
 </table>
 <p align="center"><img src="docs/assets/screens/phones.png" alt="SoftCal Camera on Android, showing its pairing code, and on an iPhone, placed on SoftCal's aiming grid" width="480"></p>
-<sub>The report and the monitor page come from a real monitor; the other screens from SoftCal's simulator. The phone
+<sub>The report and the monitor page come from a real monitor; the other screens from SoftCal's demo mode. The phone
 screens are drawn from SoftCal Camera's layout.</sub>
 </details>
 

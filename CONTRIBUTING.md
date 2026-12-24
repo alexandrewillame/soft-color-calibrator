@@ -17,7 +17,7 @@ dotnet build SoftColorCalibrator.slnx
 dotnet test
 ```
 
-`build.bat` builds the apps into `dist` (`build.bat windows`: the Windows app only); `run.bat` starts the Windows one. **Advanced › Simulator** runs everything with a
+`build.bat` builds the apps into `dist` (`build.bat windows`: the Windows app only); `run.bat` starts the Windows one. **Advanced › Demo mode** runs everything with a
 pretend monitor and camera: nothing on the PC changes, and no camera is needed.
 
 Tests that use real hardware skip themselves unless asked for:
@@ -46,7 +46,7 @@ The phone apps are not in the solution: `build.bat android` builds the Android o
 - **On-screen text is short.** A label says what is true in every state; explanations go in a tooltip or an (i) icon;
   a button sits next to what it acts on.
 - **Comments say why**, in plain sentences.
-- Tests use xUnit v3 and AwesomeAssertions; the simulator (`SoftCal.Instruments.Simulated`) stands in for a display
+- Tests use xUnit v3 and AwesomeAssertions; the demo mode (`SoftCal.Instruments.Simulated`) stands in for a display
   and a camera.
 
 ## Translations

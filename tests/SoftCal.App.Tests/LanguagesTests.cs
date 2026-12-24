@@ -36,7 +36,7 @@ public sealed partial class LanguagesTests
         var language = Language(code);
         var shown = Files("src/SoftCal.App", "*.xaml").SelectMany(SourceTexts.OfXaml)
             .Concat(new[] { "src/SoftCal.App", "src/SoftCal.Phone", "src/SoftCal.Phone.iOS" }.SelectMany(f => Files(f, "*.cs")).SelectMany(SourceTexts.OfCode))
-            .Concat(Checklist.Items.SelectMany(i => new[] { i.Before, i.BeforeHow, i.After, i.AfterHow, i.Settings?.Label }).OfType<string>())
+            .Concat(Checklist.Items.SelectMany(i => new[] { i.Name, i.Why, i.After, i.Settings?.Label }).OfType<string>())
             .Distinct().ToList();
 
         shown.Should().HaveCountGreaterThan(300, "the texts are found");

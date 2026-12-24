@@ -138,7 +138,6 @@ public partial class MainWindow
         }
 
         ShowProfiles(profile);
-        ProfilesExpander.IsExpanded |= ProfileBox.Items.Count > 1;
         if (!Simulated && (key ?? SelectedMonitor?.DeviceName) is { } readKey && _ddcReadFor.Add(readKey))
         {
             ReadDdc_Click(this, new RoutedEventArgs());

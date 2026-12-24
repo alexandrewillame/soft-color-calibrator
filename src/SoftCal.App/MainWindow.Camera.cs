@@ -79,7 +79,7 @@ public partial class MainWindow
         _listingCameras = true;
         try
         {
-            CameraList.ItemsSource = Simulated ? new[] { Tr("Simulator") } : _cameras.Select(c => c.FriendlyName).ToArray();
+            CameraList.ItemsSource = Simulated ? new[] { Tr("Demo mode") } : _cameras.Select(c => c.FriendlyName).ToArray();
             CameraList.SelectedIndex = index;
         }
         finally
@@ -118,7 +118,7 @@ public partial class MainWindow
         {
             PreviewImage.Source = null;
             PreviewLevel.Clear();
-            PreviewStatus.Text = Tr("Simulator: there is no camera to show.");
+            PreviewStatus.Text = Tr("Demo mode: there is no camera to show.");
             return;
         }
 

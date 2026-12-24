@@ -18,7 +18,7 @@ using SoftCal.Windows.OsState;
 namespace SoftCal.App;
 
 /// <summary>
-/// The window: six steps (before you start → your monitor → camera → measure → result → put things back), and two
+/// The window: six steps (before you start → your monitor → camera → measure → result → finish), and two
 /// advanced screens (the full display report and the Windows calibration file) reached from the menu's Advanced section.
 /// </summary>
 public partial class MainWindow : Window
@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     /// <summary>The steps of the main flow (the advanced screens come after them).</summary>
     private const int MainSteps = 6;
 
-    private const string SimulatorValues = "Simulator: filled in for you. Change any value you like.";
+    private const string SimulatorValues = "Demo mode: filled in for you. Change any value you like.";
 
     private readonly FrameworkElement[] _steps;
 
@@ -287,7 +287,7 @@ public partial class MainWindow : Window
     {
         var previous = ReferenceList.SelectedItem as string;
         _references = Simulated ? [] : [.. _monitors.Where(m => m.DeviceName != SelectedMonitor?.DeviceName)];
-        List<string> names = Simulated ? [Tr("The simulator's reference screen")] : [.. _references.Select(m => Tr(m.FriendlyName ?? m.DeviceName))];
+        List<string> names = Simulated ? [Tr("The demo reference screen")] : [.. _references.Select(m => Tr(m.FriendlyName ?? m.DeviceName))];
         names.Add(Tr("Don't change the white"));
         ReferenceList.ItemsSource = names;
         ReferenceList.SelectedIndex = previous is null ? 0 : Math.Max(0, names.IndexOf(previous));
@@ -350,9 +350,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Back, Next and the menu follow the current step. Next is always there to click, with what comes next beside it, or
-    /// what is still missing; clicked then, it takes the user to what is missing. Only the measurement has none until
-    /// there is a result: Start is the button there. Only steps already reached can be clicked in the menu.
+    /// Back, Next and the menu follow the current step. Next is off while something is missing, and says what, beside it
+    /// and in its tooltip. Only the measurement has none until there is a result: Start is the button there. Only steps
+    /// already reached can be clicked in the menu.
     /// </summary>
     private void UpdateNavigation()
     {
@@ -367,9 +367,10 @@ public partial class MainWindow : Window
         var advanced = _step >= MainSteps;
         BackButton.IsEnabled = !busy && (advanced || _step > 0);
         NextButton.Visibility = !advanced && (_step != MeasureIndex || _result is not null) ? Visibility.Visible : Visibility.Collapsed;
-        NextButton.Content = Tr(_step != FinishIndex ? "Next" : Simulated ? "Leave the simulator" : "Close SoftCal");
-        NextButton.IsEnabled = !busy;
+        NextButton.Content = Tr(_step != FinishIndex ? "Next" : Simulated ? "Leave demo mode" : "Close SoftCal");
         var canLeave = CanLeave(_step, out var why);
+        NextButton.IsEnabled = !busy && canLeave;
+        NextButton.ToolTip = busy || canLeave ? null : Tr(why);
         _nextRefused &= !canLeave;
         NextHint.Text = busy || advanced || _step == FinishIndex ? string.Empty
             : canLeave ? TrFormat("Next: {0}", (StepList.Items[_step + 1] as ListBoxItem)?.Content)
@@ -443,12 +444,12 @@ public partial class MainWindow : Window
 
         if (!CanLeave(_step, out _))
         {
-            ShowWhatIsMissing();
+            UpdateNavigation();
             return;
         }
 
         // Profiles in use, and the one chosen is not what the monitor has: which one to go on with is the user's call.
-        if (_step == MonitorIndex && _profileDiffers is { } profile && ProfilesExpander.IsExpanded && ChosenProfile is { } chosen)
+        if (_step == MonitorIndex && _profileDiffers is { } profile && (ProfileBox.Items.Count > 1 || ProfilesExpander.IsExpanded) && ChosenProfile is { } chosen)
         {
             switch (ConfirmDialog.Choose(
                 this,
@@ -470,7 +471,7 @@ public partial class MainWindow : Window
         GoTo(_step + 1);
     }
 
-    /// <summary>Next was clicked too early: the reason stands out, and the page scrolls to what it is about.</summary>
+    /// <summary>A later step was clicked too early: the reason stands out, and the page scrolls to what it is about.</summary>
     private void ShowWhatIsMissing()
     {
         _nextRefused = true;
@@ -499,8 +500,9 @@ public partial class MainWindow : Window
     private void UpdateGuides()
     {
         StartGuide.Text = Tr(Simulated
-            ? "Before a real measurement, go through this list. In the simulator, just click Next."
-            : "Go through this list, then click Next. Tick what is done; the ticks are only for you. The last page reminds you to put things back.");
+            ? "Nothing to do here in demo mode: click Next. For a real measurement, SoftCal checks Windows here and shows what to turn off."
+            : _toTurnOff ? "Turn off what is marked 'On now', then click Next. The last page helps you turn it back on."
+            : "Check the points below, then click Next.");
         var blocked = !Simulated && _preflight?.Findings.Any(BlocksMeasuring) == true;
         MonitorGuide.Text = Tr(Simulated
             ? "The pretend monitor's settings are filled in: click Next. With a real monitor, SoftCal reads them or you copy them from its menu."
@@ -509,14 +511,14 @@ public partial class MainWindow : Window
             : ValidateMonitorForm() is not null ? "Open your monitor's own menu (the buttons on the monitor) and copy its values into the boxes marked 'Type it'. Nothing changes on the monitor here."
             : "Compare the values below with your monitor's own menu and correct any that are wrong, then click Next. Nothing changes on the monitor here.");
         CameraGuide.Text = Tr(Simulated
-            ? "The simulator needs no camera: click Next. For a real measurement, the camera rests on the screen as described here."
+            ? "Demo mode needs no camera: click Next. For a real measurement, the camera rests on the screen as described here."
             : "Rest the camera on the outlined area of the measured display, tick 'The camera is in place', then click Next.");
         MeasureGuide.Text = Tr(Simulated
             ? "Click Start to see how a measurement goes. It is played with the pretend monitor and camera: your monitor is not touched."
             : "Click Start and leave the camera where it is. It takes about 2–3 minutes; SoftCal asks here when something needs changing.");
         FinishGuide.Text = Tr(Simulated
-            ? "That was the whole tour. Nothing was changed, so there is nothing to put back; after a real measurement, this page helps you put back what you turned off."
-            : "You can take the camera away. What SoftCal changed for measuring is already put back; below is what you may have turned off yourself.");
+            ? "That was the whole tour. After a real measurement, this page lists what was on before, such as Night light, so that you can turn it back on."
+            : "You can take the camera away. Your new color settings stay as they are: this page is only about what was turned off for measuring, such as Night light.");
     }
 
     private void StepList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -728,8 +730,9 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Only what the user must act on is shown: blockers and warnings. What SoftCal handles itself (HDR and
-    /// ACM during the measurement) and plain information stay out of the way.</summary>
+    /// <summary>Only what the user must act on is shown: blockers, and warnings about this monitor (the first page has
+    /// those about the whole PC). What SoftCal handles itself (HDR and ACM during the measurement) and plain information
+    /// stay out of the way.</summary>
     private void RefreshPreflight()
     {
         if (Simulated)
@@ -743,7 +746,7 @@ public partial class MainWindow : Window
 
         _preflight = WindowsColorStateProbe.Read(SelectedMonitor is { } m ? [m] : null);
         var items = _preflight.Findings
-            .Where(f => BlocksMeasuring(f) || f.Severity == FindingSeverity.Warning)
+            .Where(f => BlocksMeasuring(f) || (f.Severity == FindingSeverity.Warning && !Checklist.Covers(f)))
             .OrderByDescending(f => f.Severity)
             .Select(f => PreflightItem.Of(f))
             .ToList();

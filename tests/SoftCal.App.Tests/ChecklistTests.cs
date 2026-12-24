@@ -1,6 +1,7 @@
 using System.IO;
 using AwesomeAssertions;
 using SoftCal.App.Services;
+using SoftCal.Windows.NightLight;
 using SoftCal.Windows.OsState;
 using Xunit;
 
@@ -45,12 +46,52 @@ public sealed class ChecklistTests : IDisposable
     }
 
     [Fact]
-    public void Everything_that_can_be_turned_off_is_on_the_last_page_too()
+    public void Only_what_is_or_was_on_is_shown()
     {
-        Checklist.Items.Select(i => i.Id).Should().OnlyHaveUniqueItems().And.HaveCount(Enum.GetValues<ChecklistId>().Length);
-        Checklist.Items.Where(i => i.After is null).Select(i => i.Id).Should().BeEquivalentTo([ChecklistId.WarmUp, ChecklistId.RoomLight]);
-        Checklist.Items.Where(i => i.Settings is not null).Should().OnlyContain(i => i.Settings!.Target.StartsWith("ms-settings:", StringComparison.Ordinal));
+        Checklist.ToShow(Checklist.States(nightLight: false, colorFilter: false, Desktop, tintingApp: false)).Should().BeEmpty();
+
+        Shown(Checklist.States(nightLight: true, colorFilter: false, Desktop, tintingApp: false)).Should().Equal(ChecklistId.NightLight);
+        Shown(Checklist.States(nightLight: false, colorFilter: false, Desktop, tintingApp: false)).Should().Equal([ChecklistId.NightLight], "it shows as off now, and is there to turn back on");
     }
+
+    [Fact]
+    public void Night_light_is_shown_when_Windows_does_not_tell_of_it()
+    {
+        Shown(Checklist.States(nightLight: null, colorFilter: false, Desktop, tintingApp: false)).Should().Equal(ChecklistId.NightLight);
+    }
+
+    [Fact]
+    public void Everything_has_a_line_and_its_buttons_open_Windows_settings()
+    {
+        Checklist.Items.Select(i => i.Id).Should().BeEquivalentTo(Enum.GetValues<ChecklistId>());
+        Checklist.Items.Where(i => i.Settings is not null && i.Id != ChecklistId.Overlay)
+            .Should().OnlyContain(i => i.Settings!.Target.StartsWith("ms-settings:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_schedule_the_energy_saver_and_the_overlay_are_shown_while_on()
+    {
+        var saving = new PowerState(true, true, null, null);
+
+        Shown(Checklist.States(nightLight: false, colorFilter: false, saving, tintingApp: false, schedule: true, overlay: true))
+            .Should().Equal(ChecklistId.NightLightSchedule, ChecklistId.EnergySaver, ChecklistId.Overlay);
+    }
+
+    /// <summary>Nothing about the whole PC waits until the monitor's page to be told.</summary>
+    [Fact]
+    public void The_first_page_tells_of_every_finding_that_is_not_about_one_monitor()
+    {
+        var everything = new PowerState(true, true, true, true);
+        foreach (var (active, schedule) in new (bool?, bool?)[] { (true, true), (false, true), (null, null) })
+        {
+            var findings = WindowsColorStateProbe.Evaluate(
+                new NightLightReport([], active, null, schedule, string.Empty), new ColorFilterState(true, null), everything, true, [], ["The NVIDIA overlay"]);
+
+            findings.Where(f => f.Severity != FindingSeverity.Info).Should().OnlyContain(f => Checklist.Covers(f));
+        }
+    }
+
+    private static IEnumerable<ChecklistId> Shown(IReadOnlyDictionary<ChecklistId, bool> states) => Checklist.ToShow(states).Select(i => i.Id);
 }
 
 /// <summary>The log of an error, written while something has already gone wrong.</summary>

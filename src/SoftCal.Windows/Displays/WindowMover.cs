@@ -26,13 +26,14 @@ public static class WindowMover
             : null;
     }
 
-    /// <summary>Centers the window in the monitor's work area. A maximized window is restored to its normal size
-    /// first, so it does not cover the whole screen.</summary>
+    /// <summary>Centers the window in the monitor's work area. A maximized window is maximized there too (and centered at
+    /// its normal size, for when it is restored).</summary>
     public static unsafe void CenterOn(nint hwnd, DisplayMonitor monitor)
     {
         ArgumentNullException.ThrowIfNull(monitor);
         var handle = (HWND)hwnd;
-        if (PInvoke.IsZoomed(handle))
+        var maximized = PInvoke.IsZoomed(handle);
+        if (maximized)
         {
             PInvoke.ShowWindow(handle, SHOW_WINDOW_CMD.SW_RESTORE);
         }
@@ -52,6 +53,10 @@ public static class WindowMover
         var x = left + Math.Max(0, (right - left - width) / 2);
         var y = top + Math.Max(0, (bottom - top - height) / 2);
         PInvoke.SetWindowPos(handle, HWND.Null, x, y, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+        if (maximized)
+        {
+            PInvoke.ShowWindow(handle, SHOW_WINDOW_CMD.SW_MAXIMIZE);
+        }
     }
 
     /// <summary>Puts the window back where it was. A window that was maximized goes back to its screen at its normal

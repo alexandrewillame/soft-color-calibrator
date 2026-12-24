@@ -68,8 +68,8 @@ internal sealed record MeasurementRequest(
     /// <summary>The camera as the user knows it.</summary>
     public string? CameraName => Phone is { } phone ? PhoneInstrument.Name(phone.Phone) : Camera?.FriendlyName;
 
-    /// <summary>The kind of camera measured with: "simulator", "phone camera" or "USB webcam".</summary>
-    public string CameraKind => Simulated ? "simulator" : Phone is not null ? "phone camera" : "USB webcam";
+    /// <summary>The kind of camera measured with: "demo camera", "phone camera" or "USB webcam".</summary>
+    public string CameraKind => Simulated ? "demo camera" : Phone is not null ? "phone camera" : "USB webcam";
 }
 
 /// <summary>The raw readings and the report made from them.</summary>
@@ -465,7 +465,7 @@ internal static class MeasurementSession
         ArgumentNullException.ThrowIfNull(request);
         if (request.Simulated || request.Monitor is not { } monitor)
         {
-            return new ReportContext("Simulated display", null, instrumentModel, AngleSensitivePanel: request.AngleSensitivePanel, Profile: request.Profile);
+            return new ReportContext("Demo display", null, instrumentModel, AngleSensitivePanel: request.AngleSensitivePanel, Profile: request.Profile);
         }
 
         var edid = TryParse(monitor.Edid);
@@ -503,7 +503,7 @@ internal static class MeasurementSession
         Func<Scope, CancellationToken, Task<T>> work,
         CancellationToken cancellationToken)
     {
-        progress.Report("Simulated display and camera (no hardware is touched).");
+        progress.Report("Demo display and camera (no hardware is touched).");
         var sim = new SimulatedRig(new SimulatedDisplay(options), new SimulatedCamera(new SimulatedCameraOptions { Response = CameraResponse.Filmic(2) }))
         {
             ReferenceDisplay = request.ReferenceName is null ? null : new SimulatedDisplay(new SimulatedDisplayOptions()),

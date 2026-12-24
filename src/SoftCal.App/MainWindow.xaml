@@ -4,7 +4,7 @@
         xmlns:lang="clr-namespace:SoftCal.Languages;assembly=SoftCal.Languages"
         xmlns:local="clr-namespace:SoftCal.App"
         Title="Soft Color Calibrator" Width="1060" Height="740" MinWidth="860" MinHeight="580"
-        WindowStartupLocation="CenterScreen" Icon="Assets/logo-128.png"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized" Icon="Assets/logo-128.png"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
   <Window.Resources>
     <!-- One thing to fix before measuring, with the button that opens where to fix it. -->
@@ -17,15 +17,13 @@
         </DockPanel>
       </Border>
     </DataTemplate>
-    <!-- One line of the checklists (before measuring, and putting things back): what, its state in Windows when SoftCal can
-         see it, and the button that opens where to change it. -->
+    <!-- Something in Windows to turn off before measuring, or back on afterwards: what, its state, and the button that opens
+         where to change it. -->
     <DataTemplate x:Key="ChecklistRowTemplate">
       <Border Style="{StaticResource Card}" Padding="16,13" Margin="0,0,0,10">
         <DockPanel>
-          <CheckBox DockPanel.Dock="Left" Visibility="{Binding TickVisibility}" IsChecked="{Binding Ticked}" VerticalAlignment="Top"
-                    MinWidth="0" Margin="0,0,10,0" AutomationProperties.Name="{Binding Title}" />
           <Button DockPanel.Dock="Right" Margin="14,0,0,0" VerticalAlignment="Center" Content="{Binding ActionLabel}"
-                  Visibility="{Binding ActionVisibility}" IsEnabled="{Binding ActionEnabled}" Click="ChecklistAction_Click" />
+                  Visibility="{Binding ActionVisibility}" Click="ChecklistAction_Click" />
           <TextBlock DockPanel.Dock="Right" Margin="14,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding StateText}"
                      Foreground="{Binding StateBrush}" />
           <StackPanel VerticalAlignment="Center">
@@ -46,14 +44,14 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <!-- The simulator says what it is on every page, and frames the whole window in red. -->
+    <!-- The demo mode says what it is on every page, and frames the whole window in red. -->
     <Border x:Name="SimulatorBanner" Grid.ColumnSpan="2" Visibility="Collapsed" Background="{StaticResource BadSoftBrush}" Padding="22,14">
       <DockPanel>
-        <Button x:Name="LeaveSimulatorButton" DockPanel.Dock="Right" Margin="20,0,0,0" VerticalAlignment="Center" Content="Leave the simulator" Click="LeaveSimulator_Click" />
+        <Button x:Name="LeaveSimulatorButton" DockPanel.Dock="Right" Margin="20,0,0,0" VerticalAlignment="Center" Content="Leave demo mode" Click="LeaveSimulator_Click" />
         <TextBlock Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" VerticalAlignment="Center" Margin="0,0,16,0"
                    Foreground="{StaticResource BadBrush}" />
         <StackPanel>
-          <TextBlock Text="Simulator: this is only a demonstration" FontSize="17" FontWeight="Bold" Foreground="{StaticResource BadBrush}" />
+          <TextBlock Text="Demo mode" FontSize="17" FontWeight="Bold" Foreground="{StaticResource BadBrush}" />
           <TextBlock TextWrapping="Wrap" Margin="0,3,0,0"
                      Text="Nothing is measured, and no setting of your monitor or of Windows is changed. The monitor, the camera and the results are made up: click through every page freely." />
         </StackPanel>
@@ -85,7 +83,7 @@
             <Button x:Name="CalibrationNavButton" Style="{StaticResource NavLinkButton}" Click="CalibrationNav_Click">
               <TextBlock Text="Windows calibration file" TextWrapping="Wrap" />
             </Button>
-            <CheckBox x:Name="SimulatedCheck" Content="Simulator" Margin="10,8,0,0"
+            <CheckBox x:Name="SimulatedCheck" Content="Demo mode" Margin="10,8,0,0"
                       ToolTip="Try SoftCal with a pretend monitor and camera: nothing is measured or changed."
                       Checked="Simulated_Changed" Unchecked="Simulated_Changed" />
           </StackPanel>
@@ -97,17 +95,18 @@
           <ListBoxItem Content="Camera" Tag="3" />
           <ListBoxItem Content="Measure" Tag="4" />
           <ListBoxItem Content="Result" Tag="5" />
-          <ListBoxItem Content="Put things back" Tag="6" />
+          <ListBoxItem Content="Finish" Tag="6" />
         </ListBox>
       </DockPanel>
     </Border>
 
-    <!-- Content -->
-    <DockPanel Grid.Row="1" Grid.Column="1" Margin="36,26,36,20">
+    <!-- Content: centered, and no wider than reads well, on a large screen. -->
+    <DockPanel Grid.Row="1" Grid.Column="1" Margin="36,26,36,20" MaxWidth="1120">
       <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,12,0,0">
         <DockPanel>
           <Button x:Name="NextButton" DockPanel.Dock="Right" Content="Next" MinWidth="110" IsDefault="True"
-                  Style="{StaticResource PrimaryButton}" Click="Next_Click" />
+                  Style="{StaticResource PrimaryButton}" Click="Next_Click"
+                  ToolTipService.ShowOnDisabled="True" ToolTipService.InitialShowDelay="100" />
           <Button x:Name="BackButton" DockPanel.Dock="Right" Content="Back" MinWidth="90" Margin="0,0,10,0" Click="Back_Click" />
           <TextBlock x:Name="NextHint" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"
                      Foreground="{StaticResource TextDimBrush}" />
@@ -123,21 +122,59 @@
       <Grid>
         <!-- 1. Before you start -->
         <ScrollViewer x:Name="StartStep" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="0,0,16,0" MaxWidth="780" HorizontalAlignment="Left">
+          <StackPanel Margin="0,0,16,0">
             <TextBlock Style="{StaticResource StepTitle}" Text="Before you start" />
             <Border Style="{StaticResource GuideCard}">
               <DockPanel>
                 <TextBlock Style="{StaticResource GuideIcon}" />
-                <TextBlock x:Name="StartGuide" Style="{StaticResource GuideText}" Text="Go through this list, then click Next. Tick what is done; the ticks are only for you. The last page reminds you to put things back." />
+                <TextBlock x:Name="StartGuide" Style="{StaticResource GuideText}" Text="Check the points below, then click Next." />
               </DockPanel>
             </Border>
-            <ItemsControl x:Name="StartList" Focusable="False" AutomationProperties.Name="Before you start" ItemTemplate="{StaticResource ChecklistRowTemplate}" />
+
+            <!-- Only what is on: SoftCal looks by itself. -->
+            <StackPanel x:Name="StartWindows" Margin="0,0,0,10">
+              <TextBlock Style="{StaticResource SectionTitle}" Text="In Windows" />
+              <ItemsControl x:Name="StartList" Focusable="False" AutomationProperties.Name="In Windows" ItemTemplate="{StaticResource ChecklistRowTemplate}" />
+              <TextBlock x:Name="StartNothing" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{StaticResource GoodBrush}"
+                         Text="✓ Nothing to turn off: Night light, color filters and the like are off." />
+            </StackPanel>
+
+            <!-- What SoftCal cannot see. -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="On your monitor and in the room" />
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock Text="&#xE916;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Width="34" Margin="0,2,0,0"
+                             Foreground="{StaticResource AccentBrush}" />
+                  <StackPanel>
+                    <TextBlock Text="Let the monitor warm up for 30 minutes" FontWeight="SemiBold" FontSize="14.5" TextWrapping="Wrap" />
+                    <TextBlock Text="Its brightness and colors settle while it warms up." TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{StaticResource TextDimBrush}" />
+                  </StackPanel>
+                </DockPanel>
+                <DockPanel Margin="0,16,0,0">
+                  <TextBlock Text="&#xE7F4;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Width="34" Margin="0,2,0,0"
+                             Foreground="{StaticResource AccentBrush}" />
+                  <StackPanel>
+                    <TextBlock Text="Turn off the monitor's automatic picture modes" FontWeight="SemiBold" FontSize="14.5" TextWrapping="Wrap" />
+                    <TextBlock Text="In the monitor's own menu: dynamic contrast, ECO or power saving, eye care or low blue light, automatic brightness." TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{StaticResource TextDimBrush}" />
+                  </StackPanel>
+                </DockPanel>
+                <DockPanel Margin="0,16,0,0">
+                  <TextBlock Text="&#xEA80;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Width="34" Margin="0,2,0,0"
+                             Foreground="{StaticResource AccentBrush}" />
+                  <StackPanel>
+                    <TextBlock Text="Keep the light in the room steady" FontWeight="SemiBold" FontSize="14.5" TextWrapping="Wrap" />
+                    <TextBlock Text="A dim room is best. Leave lamps and curtains as they are until the end." TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{StaticResource TextDimBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
 
         <!-- 2. Your monitor -->
         <ScrollViewer x:Name="MonitorStep" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="0,0,16,0" MaxWidth="780" HorizontalAlignment="Left">
+          <StackPanel Margin="0,0,16,0">
             <TextBlock Style="{StaticResource StepTitle}" Text="Your monitor" />
             <Border Style="{StaticResource GuideCard}">
               <DockPanel>
@@ -151,20 +188,20 @@
             <Border Style="{StaticResource Card}">
               <Grid>
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="*" MaxWidth="400" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
-                  <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Display" />
-                <ComboBox Grid.Column="1" x:Name="MonitorList" AutomationProperties.Name="Display" SelectionChanged="MonitorList_SelectionChanged" />
-                <TextBlock Grid.Column="1" x:Name="SimulatedMonitorText" Visibility="Collapsed" VerticalAlignment="Center" FontWeight="SemiBold"
+                <ComboBox Grid.Row="1" x:Name="MonitorList" Margin="0,6,0,0" AutomationProperties.Name="Display" SelectionChanged="MonitorList_SelectionChanged" />
+                <TextBlock Grid.Row="1" x:Name="SimulatedMonitorText" Visibility="Collapsed" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"
                            Foreground="{StaticResource BadBrush}" Text="A pretend monitor (not yours)" />
 
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,16,0" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
                   <TextBlock VerticalAlignment="Center" Text="Panel type" />
                   <TextBlock Style="{StaticResource InfoIcon}" AutomationProperties.Name="About the panel type"
                              ToolTip="TN panels change their picture when seen from above or below. To check, look at a dark gray picture and move your head up and down: a TN panel gets much brighter or darker, or changes color (from below it can even look inverted). IPS and VA panels barely change. OLED panels make their own light: in a dark room, black is completely black." />
@@ -172,18 +209,18 @@
                           AutomationProperties.Name="Look up the panel type" Click="PanelLookup_Click"
                           ToolTip="Not sure? Searches the web for this monitor's model and panel type, in your browser." />
                 </StackPanel>
-                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="PanelBox" Margin="0,12,0,0" SelectedIndex="0" AutomationProperties.Name="Panel type" SelectionChanged="Panel_SelectionChanged">
+                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="PanelBox" Margin="16,6,0,0" SelectedIndex="0" AutomationProperties.Name="Panel type" SelectionChanged="Panel_SelectionChanged">
                   <ComboBoxItem Content="IPS or VA, or not sure" />
                   <ComboBoxItem Content="TN" />
                   <ComboBoxItem Content="OLED" />
                 </ComboBox>
 
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,12,16,0" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
                   <TextBlock VerticalAlignment="Center" Text="Match its white to" />
                   <TextBlock Style="{StaticResource InfoIcon}" AutomationProperties.Name="About matching the white"
                              ToolTip="Fixes a color cast. If this monitor looks too green, red or blue next to another screen you trust, SoftCal adjusts its Red, Green and Blue until its white looks the same as that screen's. The camera reads both screens, so its own color errors cancel out. &quot;Don't change the white&quot; keeps the colors as they are." />
                 </StackPanel>
-                <ComboBox Grid.Row="2" Grid.Column="1" x:Name="ReferenceList" Margin="0,12,0,0" AutomationProperties.Name="Match its white to" />
+                <ComboBox Grid.Row="1" Grid.Column="2" x:Name="ReferenceList" Margin="16,6,0,0" AutomationProperties.Name="Match its white to" />
               </Grid>
             </Border>
 
@@ -509,7 +546,7 @@
 
         <!-- 5. Result -->
         <ScrollViewer x:Name="ResultStep" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="0,0,16,0" MaxWidth="860" HorizontalAlignment="Left">
+          <StackPanel Margin="0,0,16,0">
             <TextBlock Style="{StaticResource StepTitle}" Text="Result" />
             <TextBlock x:Name="ResultHeadline" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4" TextWrapping="Wrap" />
             <TextBlock x:Name="ResultSubline" Style="{StaticResource Lead}" Margin="0,0,0,8" />
@@ -580,26 +617,25 @@
           </StackPanel>
         </ScrollViewer>
 
-        <!-- 6. Put things back -->
+        <!-- 6. Finish -->
         <ScrollViewer x:Name="FinishStep" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="0,0,16,0" MaxWidth="780" HorizontalAlignment="Left">
-            <TextBlock Style="{StaticResource StepTitle}" Text="Put things back" />
+          <StackPanel Margin="0,0,16,0">
+            <TextBlock Style="{StaticResource StepTitle}" Text="Turn back on what you turned off" />
             <Border Style="{StaticResource GuideCard}">
               <DockPanel>
                 <TextBlock Style="{StaticResource GuideIcon}" />
-                <TextBlock x:Name="FinishGuide" Style="{StaticResource GuideText}" Text="You can take the camera away. What SoftCal changed for measuring is already put back; below is what you may have turned off yourself." />
+                <TextBlock x:Name="FinishGuide" Style="{StaticResource GuideText}" Text="You can take the camera away. Your new color settings stay as they are: this page is only about what was turned off for measuring, such as Night light." />
               </DockPanel>
             </Border>
-            <ItemsControl x:Name="FinishList" Focusable="False" AutomationProperties.Name="Put things back" ItemTemplate="{StaticResource ChecklistRowTemplate}" />
-            <Border x:Name="OldSettingsCard" Style="{StaticResource Card}" Padding="16,13">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Margin="14,0,0,0" VerticalAlignment="Center" Content="Show the result" Click="ShowResult_Click" />
-                <StackPanel>
-                  <TextBlock Text="You prefer the picture as it was?" FontWeight="SemiBold" FontSize="14.5" TextWrapping="Wrap" />
-                  <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{StaticResource TextDimBrush}"
-                             Text="The Before column of the result has the monitor's old values: set them again in its menu." />
-                </StackPanel>
-              </DockPanel>
+            <ItemsControl x:Name="FinishList" Focusable="False" AutomationProperties.Name="Turn back on what you turned off" ItemTemplate="{StaticResource ChecklistRowTemplate}" />
+            <TextBlock x:Name="FinishNothing" TextWrapping="Wrap" Margin="0,0,0,16" Foreground="{StaticResource GoodBrush}"
+                       Text="✓ Nothing to turn back on: Night light and the like were already off when you opened SoftCal." />
+            <Border Style="{StaticResource Card}" Padding="16,13">
+              <StackPanel>
+                <TextBlock Text="The monitor's automatic picture modes" FontWeight="SemiBold" FontSize="14.5" TextWrapping="Wrap" />
+                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{StaticResource TextDimBrush}"
+                           Text="Best left off: they change the picture you have just adjusted. Turn on only what you miss, in the monitor's own menu." />
+              </StackPanel>
             </Border>
           </StackPanel>
         </ScrollViewer>

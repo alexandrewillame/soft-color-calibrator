@@ -78,7 +78,7 @@ public partial class MainWindow
         TestDdcButton.Visibility = hidden;
         PanelLookupButton.Visibility = hidden;
         CameraReadyCheck.Visibility = hidden;
-        Title = Simulated ? TrFormat("{0} - simulator", "Soft Color Calibrator") : "Soft Color Calibrator";
+        Title = Simulated ? TrFormat("{0} - demo mode", "Soft Color Calibrator") : "Soft Color Calibrator";
         DdcStatus.Text = Simulated ? Tr(SimulatorValues) : string.Empty;
         if (Simulated)
         {
