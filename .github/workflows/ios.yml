@@ -38,8 +38,9 @@ permissions:
 
 jobs:
   ios:
-    # A recent macOS with the Xcode versions the .NET iOS workload asks for (build-ios.sh picks the right one).
-    runs-on: macos-26
+    # A recent macOS with the Xcode versions the .NET iOS workload asks for (build-ios.sh picks the right one). An Intel
+    # Mac: GitHub often has no Apple silicon one free, and then fails the run after 15 minutes without starting it.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
